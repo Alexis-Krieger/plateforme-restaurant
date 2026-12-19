@@ -1,0 +1,5 @@
+# Namespace : espace isolé pour toutes les ressources du projet
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: resto

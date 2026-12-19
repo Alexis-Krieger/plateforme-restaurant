@@ -1,0 +1,335 @@
+# Architecture C4 — Plateforme Restaurant
+
+Diagrammes C4 (Context, Container, Component) mis à jour au fil des phases.
+Visualisables dans VS Code avec l'extension "Markdown Preview Mermaid Support" ou sur https://mermaid.live
+
+---
+
+## Niveau 1 — System Context (vue d'ensemble)
+
+Qui utilise le système et avec quoi il interagit.
+
+```mermaid
+graph TB
+    subgraph ext [" "]
+        workers["<b>Workers</b><br/><i>Traitement commandes (RabbitMQ)<br/>Notifications + Analytics (Kafka)</i>"]
+    end
+
+    client(["<b>Client</b><br/><i>Consulte les restaurants<br/>passe des commandes</i>"])
+    restaurateur(["<b>Restaurateur</b><br/><i>Gère son menu<br/>traite les commandes</i>"])
+    plateforme["<b>Plateforme Restaurant</b><br/><i>Consulter des restaurants<br/>passer et suivre des commandes</i>"]
+
+    client -- "Consulte, commande<br/>HTTPS" --> plateforme
+    restaurateur -- "Gère le menu<br/>HTTPS" --> plateforme
+    plateforme -- "Publie commandes<br/>RabbitMQ (AMQP)" --> workers
+    plateforme -- "Publie événements<br/>Kafka" --> workers
+
+    style plateforme fill:#438DD5,stroke:#2E6295,color:#fff
+    style client fill:#08427B,stroke:#073B6F,color:#fff
+    style restaurateur fill:#08427B,stroke:#073B6F,color:#fff
+    style workers fill:#438DD5,stroke:#2E6295,color:#fff
+    style ext fill:none,stroke:none
+```
+
+> Bleu foncé = acteurs, bleu = système interne.
+
+---
+
+## Niveau 2 — Container (état actuel : Phases 1-10)
+
+Les briques techniques déployées et leurs communications.
+
+```mermaid
+graph TB
+    client(["<b>Client</b><br/><i>Navigateur web</i>"])
+
+    subgraph plateforme ["Plateforme Restaurant"]
+        spa["<b>Application React</b><br/><i>React / TypeScript / Nginx</i><br/>Interface web (conteneur)"]
+        api["<b>API REST</b><br/><i>Python / FastAPI / Uvicorn</i><br/>Routes CRUD, règles métier, logs"]
+        db[("<b>PostgreSQL 18</b><br/><i>resto_db</i><br/>Source de vérité")]
+        keycloak["<b>Keycloak 26</b><br/><i>Docker / OAuth2 / OIDC</i><br/>Identité et rôles"]
+        redis[("<b>Redis 7.4</b><br/><i>Docker</i><br/>Cache en mémoire")]
+        s3mock[("<b>S3Mock</b><br/><i>Docker / Adobe</i><br/>Stockage objet (photos)")]
+        rabbitmq[("<b>RabbitMQ 4</b><br/><i>Docker</i><br/>Messagerie asynchrone")]
+        kafka[("<b>Kafka 4.0</b><br/><i>Docker / KRaft</i><br/>Bus d'événements")]
+        worker["<b>Worker</b><br/><i>Python / pika</i><br/>Consomme les commandes"]
+        notif_worker["<b>Notification Worker</b><br/><i>Python / confluent-kafka</i><br/>Emails via Kafka"]
+        analytics_worker["<b>Analytics Worker</b><br/><i>Python / confluent-kafka</i><br/>Logs événements"]
+        mailhog[("<b>MailHog</b><br/><i>Docker</i><br/>Capture emails (dev)")]
+        opensearch[("<b>OpenSearch 2.19</b><br/><i>Docker</i><br/>Recherche textuelle")]
+        scheduler["<b>Scheduler</b><br/><i>Python / APScheduler</i><br/>Purge + réindexation"]
+    end
+
+    client -- "Navigue<br/>HTTP :80 (Nginx)" --> spa
+    spa -- "Appels REST + JWT<br/>HTTP :8000 (JSON)" --> api
+    spa -- "Login OIDC<br/>HTTP :8080" --> keycloak
+    api -- "Vérifie JWT<br/>(clé publique, HTTP :8080)" --> keycloak
+    api -- "Cache-aside<br/>GET/SET/DEL, port 6379" --> redis
+    api -- "Upload/GET fichiers<br/>S3 API, port 9090" --> s3mock
+    api -- "Publie messages<br/>AMQP, port 5672" --> rabbitmq
+    api -- "Publie événements<br/>Kafka, port 9092" --> kafka
+    rabbitmq -- "Consomme messages<br/>AMQP" --> worker
+    kafka -- "Consomme événements<br/>group: notification" --> notif_worker
+    kafka -- "Consomme événements<br/>group: analytics" --> analytics_worker
+    worker -- "Envoie emails<br/>SMTP, port 1025" --> mailhog
+    notif_worker -- "Envoie emails<br/>SMTP, port 1025" --> mailhog
+    api -- "Indexe / recherche<br/>REST, port 9200" --> opensearch
+    scheduler -- "Purge commandes<br/>psycopg3" --> db
+    scheduler -- "Réindexe<br/>REST :9200" --> opensearch
+    api -- "Lit / écrit<br/>psycopg3, port 5432" --> db
+
+    style client fill:#08427B,stroke:#073B6F,color:#fff
+    style spa fill:#438DD5,stroke:#2E6295,color:#fff
+    style api fill:#438DD5,stroke:#2E6295,color:#fff
+    style db fill:#438DD5,stroke:#2E6295,color:#fff
+    style keycloak fill:#438DD5,stroke:#2E6295,color:#fff
+    style redis fill:#438DD5,stroke:#2E6295,color:#fff
+    style s3mock fill:#438DD5,stroke:#2E6295,color:#fff
+    style rabbitmq fill:#438DD5,stroke:#2E6295,color:#fff
+    style worker fill:#438DD5,stroke:#2E6295,color:#fff
+    style kafka fill:#438DD5,stroke:#2E6295,color:#fff
+    style notif_worker fill:#438DD5,stroke:#2E6295,color:#fff
+    style analytics_worker fill:#438DD5,stroke:#2E6295,color:#fff
+    style mailhog fill:#438DD5,stroke:#2E6295,color:#fff
+    style opensearch fill:#438DD5,stroke:#2E6295,color:#fff
+    style scheduler fill:#438DD5,stroke:#2E6295,color:#fff
+    style plateforme fill:#eee,stroke:#aaa,color:#333
+```
+
+### Containers à venir (architecture cible)
+
+```mermaid
+graph TB
+    client(["<b>Client</b><br/><i>Navigateur web</i>"])
+
+    subgraph plateforme ["Plateforme Restaurant"]
+        direction TB
+
+        subgraph frontend ["Frontend"]
+            spa["<b>Application React</b><br/><i>React / TS / Vite</i>"]
+        end
+
+        subgraph backend ["Backend"]
+            api["<b>API REST</b><br/><i>FastAPI</i>"]
+            worker["<b>Workers</b><br/><i>Python</i><br/>Paiement"]
+            notif_svc["<b>Notifications</b><br/><i>Python</i><br/>Email/SMS"]
+            scheduler["<b>Ordonnanceur</b><br/><i>Python</i><br/>Purge"]
+        end
+
+        subgraph data ["Données"]
+            db[("<b>PostgreSQL</b>")]
+            redis[("<b>Redis</b><br/>Cache + sessions")]
+            s3[("<b>S3</b><br/>Photos")]
+            opensearch[("<b>OpenSearch</b><br/>Recherche")]
+        end
+
+        subgraph messaging ["Messagerie"]
+            rabbitmq["<b>RabbitMQ</b><br/>Tâches async"]
+            kafka["<b>Kafka</b><br/>Événements"]
+        end
+
+        subgraph security ["Sécurité"]
+            keycloak["<b>Keycloak</b><br/>OAuth2/OIDC"]
+            openbao["<b>OpenBao</b><br/>Secrets"]
+        end
+    end
+
+    client --> spa
+    spa -- "REST/JSON" --> api
+    api --> db
+    api --> redis
+    api --> s3
+    api -- "Publie tâche" --> rabbitmq
+    rabbitmq -- "Consomme" --> worker
+    api -- "Publie événement" --> kafka
+    kafka -- "Consomme" --> notif_svc
+    api --> opensearch
+    api -- "Valide JWT" --> keycloak
+    api -- "Récupère secrets" --> openbao
+
+    style client fill:#08427B,stroke:#073B6F,color:#fff
+    style spa fill:#438DD5,stroke:#2E6295,color:#fff
+    style api fill:#438DD5,stroke:#2E6295,color:#fff
+    style worker fill:#438DD5,stroke:#2E6295,color:#fff
+    style notif_svc fill:#438DD5,stroke:#2E6295,color:#fff
+    style scheduler fill:#438DD5,stroke:#2E6295,color:#fff
+    style db fill:#438DD5,stroke:#2E6295,color:#fff
+    style redis fill:#438DD5,stroke:#2E6295,color:#fff
+    style s3 fill:#438DD5,stroke:#2E6295,color:#fff
+    style opensearch fill:#438DD5,stroke:#2E6295,color:#fff
+    style rabbitmq fill:#438DD5,stroke:#2E6295,color:#fff
+    style kafka fill:#438DD5,stroke:#2E6295,color:#fff
+    style keycloak fill:#438DD5,stroke:#2E6295,color:#fff
+    style openbao fill:#438DD5,stroke:#2E6295,color:#fff
+```
+
+---
+
+## Niveau 3 — Component : API REST (Phases 1-10)
+
+Les composants internes du container API.
+
+```mermaid
+graph TB
+    spa["<b>Frontend React</b>"]
+    db[("<b>PostgreSQL 18</b><br/>resto_db")]
+    keycloak["<b>Keycloak 26</b><br/>OAuth2/OIDC"]
+    redis_ext[("<b>Redis 7.4</b><br/>Cache")]
+    s3_ext[("<b>S3Mock</b><br/>Stockage objet")]
+    rabbitmq_ext[("<b>RabbitMQ 4</b><br/>Messagerie")]
+    kafka_ext[("<b>Kafka 4.0</b><br/>Bus d'événements")]
+    opensearch_ext[("<b>OpenSearch 2.19</b><br/>Recherche textuelle")]
+
+    subgraph api ["API REST (FastAPI)"]
+        main["<b>main.py</b><br/><i>FastAPI App</i><br/>11 endpoints REST<br/>CORS, erreurs, auth, cache, upload"]
+        auth["<b>auth.py</b><br/><i>python-jose</i><br/>Vérification JWT, rôles"]
+        cache["<b>cache.py</b><br/><i>redis-py</i><br/>Cache-aside (get/set/delete)"]
+        storage["<b>storage.py</b><br/><i>boto3</i><br/>Upload/get/delete S3"]
+        messaging["<b>messaging.py</b><br/><i>pika</i><br/>Publish messages AMQP"]
+        events["<b>events.py</b><br/><i>confluent-kafka</i><br/>Publish événements Kafka"]
+        search["<b>search.py</b><br/><i>opensearch-py</i><br/>Index/recherche full-text"]
+        schemas["<b>schemas.py</b><br/><i>Pydantic</i><br/>Contrat d'échange API"]
+        models["<b>models.py</b><br/><i>SQLAlchemy</i><br/>Restaurant, MenuItem, Order"]
+        database["<b>database.py</b><br/><i>SQLAlchemy</i><br/>Engine, session, DI"]
+        config["<b>config.py</b><br/><i>pydantic-settings</i><br/>Configuration par env vars (DB, Keycloak, Redis, S3, RabbitMQ, Kafka, SMTP, OpenSearch)"]
+    end
+
+    worker_ext["<b>worker.py</b><br/><i>pika + smtplib</i><br/>Consomme order_created<br/>Envoie emails"]
+    notif_ext["<b>notification_worker.py</b><br/><i>confluent-kafka + smtplib</i><br/>Consomme order-events<br/>Envoie emails"]
+    analytics_ext["<b>analytics_worker.py</b><br/><i>confluent-kafka</i><br/>Consomme order-events<br/>Logs analytics"]
+    scheduler_ext["<b>scheduler.py</b><br/><i>APScheduler</i><br/>Purge + réindexation"]
+    mailhog_ext[("<b>MailHog</b><br/>SMTP dev")]
+
+    spa -- "HTTP REST/JSON + Bearer token" --> main
+    main -- "Depends(get_current_user)<br/>Depends(require_role)" --> auth
+    main -- "cache_get / cache_set<br/>cache_delete" --> cache
+    main -- "upload_file / get_file" --> storage
+    main -- "publish_message" --> messaging
+    main -- "publish_event" --> events
+    main -- "index_restaurant<br/>search_restaurants" --> search
+    auth -- "Clé publique JWKS<br/>HTTP :8080" --> keycloak
+    auth -- "Lit keycloak_url" --> config
+    cache -- "GET/SET/DEL<br/>TCP :6379" --> redis_ext
+    cache -- "Lit redis_url" --> config
+    storage -- "S3 API<br/>TCP :9090" --> s3_ext
+    messaging -- "AMQP<br/>TCP :5672" --> rabbitmq_ext
+    events -- "Kafka<br/>TCP :9092" --> kafka_ext
+    rabbitmq_ext -- "Consomme order_created" --> worker_ext
+    kafka_ext -- "group: notification" --> notif_ext
+    kafka_ext -- "group: analytics" --> analytics_ext
+    worker_ext -- "SMTP<br/>TCP :1025" --> mailhog_ext
+    notif_ext -- "SMTP<br/>TCP :1025" --> mailhog_ext
+    messaging -- "Lit rabbitmq_url" --> config
+    events -- "Lit kafka_bootstrap_servers" --> config
+    search -- "REST API<br/>TCP :9200" --> opensearch_ext
+    search -- "Lit opensearch_url" --> config
+    scheduler_ext -- "Purge<br/>psycopg3" --> db
+    scheduler_ext -- "reindex_all()<br/>REST :9200" --> opensearch_ext
+    storage -- "Lit s3_url, s3_bucket" --> config
+    main -- "Valide entrées/sorties" --> schemas
+    main -- "CRUD via session" --> models
+    models -- "Hérite de Base" --> database
+    database -- "Lit database_url" --> config
+    database -- "psycopg3<br/>TCP :5432" --> db
+
+    style spa fill:#08427B,stroke:#073B6F,color:#fff
+    style db fill:#438DD5,stroke:#2E6295,color:#fff
+    style keycloak fill:#438DD5,stroke:#2E6295,color:#fff
+    style redis_ext fill:#438DD5,stroke:#2E6295,color:#fff
+    style s3_ext fill:#438DD5,stroke:#2E6295,color:#fff
+    style rabbitmq_ext fill:#438DD5,stroke:#2E6295,color:#fff
+    style worker_ext fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style main fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style storage fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style messaging fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style auth fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style cache fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style schemas fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style models fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style database fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style config fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style events fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style search fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style kafka_ext fill:#438DD5,stroke:#2E6295,color:#fff
+    style opensearch_ext fill:#438DD5,stroke:#2E6295,color:#fff
+    style notif_ext fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style analytics_ext fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style scheduler_ext fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style mailhog_ext fill:#438DD5,stroke:#2E6295,color:#fff
+    style api fill:#eee,stroke:#aaa,color:#333
+```
+
+## Niveau 3 — Component : Frontend React (Phases 2-3)
+
+```mermaid
+graph TB
+    api["<b>API REST</b><br/>FastAPI"]
+    keycloak["<b>Keycloak 26</b><br/>OAuth2/OIDC"]
+
+    subgraph spa ["Frontend React"]
+        main_tsx["<b>main.tsx</b><br/><i>Point d'entrée</i><br/>Init Keycloak avant React"]
+        kc["<b>keycloak.ts</b><br/><i>keycloak-js</i><br/>Config client OIDC"]
+        app["<b>App.tsx</b><br/><i>React Router</i><br/>Routeur + nav + déconnexion"]
+        restaurant_list["<b>RestaurantList.tsx</b><br/>Page liste restaurants<br/>+ barre de recherche"]
+        restaurant_detail["<b>RestaurantDetail.tsx</b><br/>Page menu + commande"]
+        order_list["<b>OrderList.tsx</b><br/>Page historique"]
+        api_mod["<b>api.ts</b><br/><i>fetch + Bearer</i><br/>Connecteur HTTP"]
+        types["<b>types.ts</b><br/><i>TypeScript</i><br/>Types miroirs Pydantic"]
+    end
+
+    main_tsx -- "init() login-required" --> kc
+    kc -- "Login OIDC<br/>HTTP :8080" --> keycloak
+    main_tsx -- "Monte après auth" --> app
+    app -- "tokenParsed<br/>logout()" --> kc
+    app -- "Route /" --> restaurant_list
+    app -- "Route /restaurants/:id" --> restaurant_detail
+    app -- "Route /orders" --> order_list
+    restaurant_list -- "fetchRestaurants()<br/>searchRestaurants()" --> api_mod
+    restaurant_detail -- "fetchRestaurant()<br/>fetchMenuItems()<br/>createOrder()<br/>uploadPhoto()" --> api_mod
+    order_list -- "fetchOrders()" --> api_mod
+    api_mod -- "Lit token" --> kc
+    api_mod -- "HTTP + Bearer<br/>JSON :8000" --> api
+
+    style api fill:#438DD5,stroke:#2E6295,color:#fff
+    style keycloak fill:#438DD5,stroke:#2E6295,color:#fff
+    style main_tsx fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style kc fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style app fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style restaurant_list fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style restaurant_detail fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style order_list fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style api_mod fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style types fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style spa fill:#eee,stroke:#aaa,color:#333
+```
+
+---
+
+## Légende des couleurs
+
+| Couleur | Signification |
+|---------|---------------|
+| Bleu foncé `#08427B` | Acteur / système externe |
+| Bleu `#438DD5` | Container (brique déployable) |
+| Bleu clair `#85BBF0` | Component (module interne) |
+| Gris `#999` | Système externe à venir |
+
+## Historique des mises à jour
+
+| Date | Phase | Changement |
+|------|-------|------------|
+| 2026-11-16 | 1 | Diagrammes initiaux : Context, Container (API + DB), Component API |
+| 2026-11-17 | 2 | Ajout Container frontend, Component frontend, architecture cible. Retour à Mermaid |
+| 2026-11-21 | 3 | Ajout Keycloak dans Container (état actuel), auth.py dans Component API. Flux JWT |
+| 2026-11-24 | 4 | Ajout Redis dans Container, cache.py dans Component API. Flux cache-aside |
+| 2026-11-28 | 5 | Ajout S3Mock dans Container, storage.py dans Component API. Upload/proxy photos |
+| 2026-11-28 | 6 | Ajout RabbitMQ dans Container, messaging.py dans Component API. Worker consommateur + MailHog (emails dev) |
+| 2026-11-28 | 7 | Ajout Kafka dans Container, events.py dans Component API. Notification + analytics workers (2 consumer groups) |
+| 2026-12-02 | 8 | Ajout OpenSearch dans Container, search.py dans Component API. Barre de recherche frontend |
+| 2026-12-02 | 9 | Ajout Scheduler dans Container, scheduler.py dans Component. Purge commandes + réindexation périodique |
+| 2026-12-08 | 10 | Conteneurisation Docker Compose. Frontend via Nginx (:80). config.py → pydantic-settings (env vars). Tous les services orchestrés par compose.yaml |
+| 2026-12-13 | 11 | Migration vers Kubernetes (minikube). 14 manifestes dans k8s/. Namespace, Deployments, StatefulSet (PostgreSQL+PVC), Services, ConfigMap, Secret, Ingress. Scaling et self-healing validés |
+| 2026-12-13 | 12 | Exposition réseau. DNS local (hosts), TLS (mkcert), Reverse proxy Nginx (TLS termination), Security headers (HSTS, X-Frame-Options, CSP...), Rate limiting (429), Cache headers (CDN-ready) |
+| 2026-12-14 | 13 | Gestion des secrets avec OpenBao. Secrets centralisés (database, keycloak, rabbitmq), config.py lit les credentials via hvac, script d'init automatique, mot de passe retiré de compose.yaml (7→1) |
+| 2026-12-15 | 14 | Observabilité. Logs structurés JSON (python-json-logger), métriques Prometheus (prometheus-fastapi-instrumentator), dashboard Grafana (4 signaux dorés), health checks approfondis (PostgreSQL + Redis), healthcheck Docker |
+| 2026-12-19 | 15 | Haute disponibilité et résilience. Retry avec backoff (tenacity), circuit breaker (pybreaker), timeouts Redis, dégradation gracieuse (cache → None si Redis down). Concepts réplication/failover |

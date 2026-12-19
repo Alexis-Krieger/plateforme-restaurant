@@ -1,0 +1,40 @@
+# StatefulSet : pour les services avec état (nom de Pod stable + volume dédié par réplica)
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: resto
+spec:
+  serviceName: postgres           # Lié au Service headless du même nom
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18
+          ports:
+            - containerPort: 5432
+          env:                    # Config PostgreSQL (comme dans compose.yaml)
+            - name: POSTGRES_DB
+              value: resto_db
+            - name: POSTGRES_USER
+              value: resto_app
+            - name: POSTGRES_PASSWORD
+              value: resto_dev_2026
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql   # Données persistées ici
+  volumeClaimTemplates:           # Chaque réplica reçoit son propre volume
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]        # Un seul Pod peut écrire
+        resources:
+          requests:
+            storage: 1Gi

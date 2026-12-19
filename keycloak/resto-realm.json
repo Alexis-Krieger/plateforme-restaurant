@@ -1,0 +1,68 @@
+{
+  "realm": "resto",
+  "enabled": true,
+  "roles": {
+    "realm": [
+      { "name": "client", "description": "Peut passer des commandes" },
+      { "name": "restaurateur", "description": "Peut gérer restaurants et menus" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "resto-frontend",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://localhost:80/*",
+        "http://localhost/*",
+        "http://resto.local/*",
+        "https://resto.local/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://localhost:80",
+        "http://localhost",
+        "http://resto.local",
+        "https://resto.local"
+      ],
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "testclient",
+      "firstName": "Test",
+      "lastName": "Client",
+      "email": "testclient@resto.local",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["client"]
+    },
+    {
+      "username": "testrestaurateur",
+      "firstName": "Test",
+      "lastName": "Restaurateur",
+      "email": "testrestaurateur@resto.local",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["restaurateur"]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+# Deployment : gère les réplicas de l'API (scaling, rolling update, self-healing)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: resto
+spec:
+  replicas: 1                     # Nombre d'instances souhaitées
+  selector:
+    matchLabels:
+      app: api                    # Le Deployment gère les Pods avec ce label
+  template:                       # Modèle du Pod à créer
+    metadata:
+      labels:
+        app: api                  # Doit correspondre au selector
+    spec:
+      containers:
+        - name: api
+          image: resto-api:local
+          imagePullPolicy: Never  # Image locale (chargée via minikube image load)
+          ports:
+            - containerPort: 8000
+          envFrom:                # Injecte toutes les clés comme variables d'environnement
+            - configMapRef:
+                name: api-config  # URLs des services (non sensible)
+            - secretRef:
+                name: api-secret  # DATABASE_URL avec mot de passe (sensible)

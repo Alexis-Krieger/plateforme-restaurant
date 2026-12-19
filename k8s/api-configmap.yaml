@@ -1,0 +1,16 @@
+# ConfigMap : configuration non sensible, injectée comme variables d'environnement
+# Les noms (redis, kafka, etc.) sont les noms des Services Kubernetes (DNS interne)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: resto
+data:
+  REDIS_URL: "redis://redis:6379"
+  RABBITMQ_URL: "amqp://guest:guest@rabbitmq:5672/"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  OPENSEARCH_URL: "http://opensearch:9200"
+  S3_URL: "http://s3mock:9090"
+  SMTP_HOST: "mailhog"
+  SMTP_PORT: "1025"
+  KEYCLOAK_URL: "http://keycloak:8080/realms/resto"

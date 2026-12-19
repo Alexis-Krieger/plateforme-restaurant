@@ -1,0 +1,35 @@
+# Frontend React servi par Nginx
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: resto
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: resto-frontend:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 80
+---
+# Service interne pour le frontend
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: resto
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 80

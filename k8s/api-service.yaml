@@ -1,0 +1,14 @@
+# Service NodePort : expose l'API en dehors du cluster
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: resto
+spec:
+  type: NodePort              # Accessible depuis l'extérieur du cluster
+  selector:
+    app: api
+  ports:
+    - port: 8000              # Port interne (entre Pods)
+      targetPort: 8000        # Port du conteneur
+      nodePort: 30080         # Port sur la machine hôte (accès navigateur)

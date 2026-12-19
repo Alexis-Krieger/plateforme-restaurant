@@ -1,0 +1,43 @@
+[project]
+name = "resto-api"
+version = "0.1.0"
+description = "Add your description here"
+authors = [
+    { name = "Alexis-Krieger", email = "188267250+Alexis-Krieger@users.noreply.github.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "alembic>=1.20.1",
+    "apscheduler>=3.11.3",
+    "boto3>=1.44.12",
+    "confluent-kafka>=2.16.2",
+    "fastapi>=0.163.1",
+    "httpx>=0.28.1",
+    "hvac>=2.4.0",
+    "opensearch-py>=3.2.0",
+    "pika>=1.5.0",
+    "prometheus-fastapi-instrumentator>=8.1.1",
+    "psycopg[binary]>=3.3.9",
+    "pybreaker>=1.4.1",
+    "pydantic-settings>=2.16.4",
+    "python-jose[cryptography]>=3.5.0",
+    "python-json-logger>=4.2.0",
+    "python-multipart>=0.0.34",
+    "redis>=8.2.0",
+    "sqlalchemy>=2.1.8",
+    "tenacity>=9.2.1",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[project.scripts]
+resto-api = "resto_api:main"
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.2.0",
+]
