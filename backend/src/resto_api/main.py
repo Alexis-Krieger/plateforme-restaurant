@@ -44,7 +44,11 @@ app = FastAPI(
 )
 Instrumentator().instrument(app).expose(app)
 
-ensure_index()
+try:
+    ensure_index()
+except Exception:
+    logger = logging.getLogger("resto_api")
+    logger.warning("OpenSearch indisponible au démarrage — l'index sera créé au premier appel")
 
 @app.middleware("http")
 async def log_requests(request, call_next):
