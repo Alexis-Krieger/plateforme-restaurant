@@ -1,6 +1,11 @@
+import os
+import pytest
 from conftest import authenticate_as_client, authenticate_as_restaurateur, remove_auth
 
-
+@pytest.mark.skipif(
+    os.getenv("CI") == "true",
+    reason="S3Mock non disponible en CI",
+)
 def test_upload_photo(client):
     """Un restaurateur peut uploader une photo sur un article."""
     authenticate_as_restaurateur()
@@ -17,7 +22,10 @@ def test_upload_photo(client):
     assert data["image_key"] == "menu/1/1/test.jpg"
     remove_auth()
 
-
+@pytest.mark.skipif(
+    os.getenv("CI") == "true",
+    reason="S3Mock non disponible en CI",
+)
 def test_serve_image(client):
     """L'image uploadée est accessible via GET /images/."""
     authenticate_as_restaurateur()
