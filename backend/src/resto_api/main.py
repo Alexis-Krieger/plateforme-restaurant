@@ -288,23 +288,29 @@ def create_order(data: OrderCreate, db: Session = Depends(get_db), user: dict = 
         "Commande %d créée pour %s (total: %s)", order.id, order.customer_name, order.total
     )
     # Publier un événement dans RabbitMQ
-    publish_message("order_created", {
-        "order_id": order.id,
-        "restaurant_id": order.restaurant_id,
-        "customer_name": order.customer_name,
-        "total": float(order.total),
-    })
-    publish_event(
-        topic="order-events",
-        key=str(order.restaurant_id),
-        event={
-            "type": "order_created",
+    try:
+        publish_message("order_created", {
             "order_id": order.id,
             "restaurant_id": order.restaurant_id,
             "customer_name": order.customer_name,
             "total": float(order.total),
-        },
-    )
+        })
+    except Exception:
+        logger.warning("RabbitMQ indisponible pour commande %d", order.id)
+    try:
+        publish_event(
+            topic="order-events",
+            key=str(order.restaurant_id),
+            event={
+                "type": "order_created",
+                "order_id": order.id,
+                "restaurant_id": order.restaurant_id,
+                "customer_name": order.customer_name,
+                "total": float(order.total),
+            },
+        )
+    except Exception:
+        logger.warning("Kafka indisponible pour commande %d", order.id)
     return order
 
 
