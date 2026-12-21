@@ -19,7 +19,7 @@ Suivi de ma progression à travers les 16 phases de construction de la plateform
 | 13 | Secrets et clés (OpenBao, KMS) | ✅ **Terminée** |
 | 14 | Observabilité (logs, métriques, traces) | ✅ **Terminée** |
 | 15 | Haute disponibilité et résilience | ✅ **Terminée** |
-| 16 | CI/CD et DevSecOps | À faire |
+| 16 | CI/CD et DevSecOps | ✅ **Terminée** |
 
 Détail de chaque phase dans le dossier [phases/](phases/).
 

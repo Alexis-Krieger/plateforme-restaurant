@@ -333,3 +333,4 @@ graph TB
 | 2026-12-14 | 13 | Gestion des secrets avec OpenBao. Secrets centralisés (database, keycloak, rabbitmq), config.py lit les credentials via hvac, script d'init automatique, mot de passe retiré de compose.yaml (7→1) |
 | 2026-12-15 | 14 | Observabilité. Logs structurés JSON (python-json-logger), métriques Prometheus (prometheus-fastapi-instrumentator), dashboard Grafana (4 signaux dorés), health checks approfondis (PostgreSQL + Redis), healthcheck Docker |
 | 2026-12-19 | 15 | Haute disponibilité et résilience. Retry avec backoff (tenacity), circuit breaker (pybreaker), timeouts Redis, dégradation gracieuse (cache → None si Redis down). Concepts réplication/failover |
+| 2026-12-21 | 16 | CI/CD et DevSecOps. Pipeline GitHub Actions (lint ruff, audit pip-audit, tests pytest, build Docker, push GHCR). Migration python-jose → PyJWT (CVE). Dégradation gracieuse OpenSearch/Kafka/RabbitMQ |
