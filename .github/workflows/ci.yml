@@ -76,8 +76,7 @@ jobs:
 
       - name: Build et push
         run: |
-          IMAGE=ghcr.io/${{ github.repository }}/api
-          TAG=${GITHUB_SHA::7}
+          IMAGE=ghcr.io/$(echo ${{ github.repository }} | tr '[:upper:]' '[:lower:]')/api
           docker build -t $IMAGE:$TAG -t $IMAGE:latest backend/
           docker push $IMAGE:$TAG
           docker push $IMAGE:latest
