@@ -1,6 +1,7 @@
 def main():
     """Point d'entrée du script 'uv run resto-api' (défini dans pyproject.toml)."""
     import os
+
     import uvicorn
 
     host = os.getenv("UVICORN_HOST", "127.0.0.1")

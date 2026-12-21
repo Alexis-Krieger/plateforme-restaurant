@@ -1,5 +1,7 @@
 import json
+
 from confluent_kafka import Producer
+
 from resto_api.config import settings
 
 producer = Producer({"bootstrap.servers": settings.kafka_bootstrap_servers})

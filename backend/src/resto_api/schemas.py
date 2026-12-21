@@ -4,7 +4,6 @@ from pydantic import BaseModel
 
 from resto_api.models import OrderStatus
 
-
 # ── Restaurants ──────────────────────────────────────────────
 
 class RestaurantCreate(BaseModel):

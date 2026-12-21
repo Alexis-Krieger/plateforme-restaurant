@@ -1,5 +1,5 @@
 from resto_api.database import SessionLocal
-from resto_api.models import Restaurant, MenuItem
+from resto_api.models import MenuItem, Restaurant
 from resto_api.search import ensure_index, index_restaurant
 
 

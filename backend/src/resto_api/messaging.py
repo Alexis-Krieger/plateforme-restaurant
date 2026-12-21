@@ -1,5 +1,7 @@
 import json
+
 import pika
+
 from resto_api.config import settings
 
 

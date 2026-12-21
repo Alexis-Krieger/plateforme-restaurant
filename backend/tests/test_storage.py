@@ -1,6 +1,8 @@
 import os
+
 import pytest
 from conftest import authenticate_as_client, authenticate_as_restaurateur, remove_auth
+
 
 @pytest.mark.skipif(
     os.getenv("CI") == "true",

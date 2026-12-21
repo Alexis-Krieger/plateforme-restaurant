@@ -1,4 +1,5 @@
 from opensearchpy import OpenSearch
+
 from resto_api.config import settings
 
 os_client = OpenSearch(

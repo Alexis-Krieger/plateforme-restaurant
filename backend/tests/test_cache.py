@@ -1,4 +1,5 @@
 from conftest import authenticate_as_restaurateur
+
 from resto_api.cache import redis_client
 
 

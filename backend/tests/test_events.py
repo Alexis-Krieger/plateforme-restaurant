@@ -1,4 +1,5 @@
 from unittest.mock import patch
+
 from conftest import authenticate_as_client, authenticate_as_restaurateur, remove_auth
 
 

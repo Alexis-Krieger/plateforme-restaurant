@@ -4,7 +4,6 @@ from conftest import (
     remove_auth,
 )
 
-
 # ── Helpers ─────────────────────────────────────────────────
 
 

@@ -1,7 +1,9 @@
 import json
 import smtplib
 from email.message import EmailMessage
+
 from confluent_kafka import Consumer
+
 from resto_api.config import settings
 
 

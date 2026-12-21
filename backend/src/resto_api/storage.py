@@ -1,5 +1,6 @@
 import boto3
 from botocore.config import Config
+
 from resto_api.config import settings
 
 # Client S3 partagé — même principe que redis_client dans cache.py

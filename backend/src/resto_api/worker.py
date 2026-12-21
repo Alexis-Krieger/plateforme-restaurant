@@ -1,7 +1,9 @@
 import json
 import smtplib
 from email.message import EmailMessage
+
 import pika
+
 from resto_api.config import settings
 
 

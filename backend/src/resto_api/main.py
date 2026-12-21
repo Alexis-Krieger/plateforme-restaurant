@@ -2,16 +2,20 @@ import logging
 import os
 import time
 
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
-from fastapi import UploadFile
-from fastapi.responses import Response
-
-from sqlalchemy.orm import Session
+from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import Gauge
+from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
-from resto_api.logging_config import setup_logging
+from resto_api.auth import get_current_user, require_role
+from resto_api.cache import cache_delete, cache_get, cache_set
 from resto_api.database import get_db
+from resto_api.events import publish_event
+from resto_api.logging_config import setup_logging
+from resto_api.messaging import publish_message
 from resto_api.models import MenuItem, Order, Restaurant
 from resto_api.schemas import (
     MenuItemCreate,
@@ -22,16 +26,8 @@ from resto_api.schemas import (
     RestaurantCreate,
     RestaurantRead,
 )
-from fastapi.middleware.cors import CORSMiddleware
-from resto_api.auth import get_current_user, require_role
-from resto_api.cache import cache_get, cache_set, cache_delete
-from resto_api.storage import upload_file, get_file
-from resto_api.messaging import publish_message
-from resto_api.events import publish_event
-from resto_api.search import index_restaurant, ensure_index, search_restaurants
-from prometheus_fastapi_instrumentator import Instrumentator
-from prometheus_client import Gauge
-
+from resto_api.search import ensure_index, index_restaurant, search_restaurants
+from resto_api.storage import get_file, upload_file
 
 setup_logging()
 
