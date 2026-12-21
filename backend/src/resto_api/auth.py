@@ -5,10 +5,10 @@ puis vérifie chaque token localement — sans rappeler Keycloak à chaque requ�
 C'est le même principe qu'un certificat : on fait confiance à l'émetteur via sa clé publique.
 """
 
-import httpx
+import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2AuthorizationCodeBearer
-from jose import JWTError, jwt
+from jwt import PyJWKClient
 
 from resto_api.config import settings
 
@@ -18,23 +18,20 @@ oauth2_scheme = OAuth2AuthorizationCodeBearer(
     tokenUrl=f"{settings.keycloak_url}/protocol/openid-connect/token",
 )
 
-# Cache des clés publiques — récupérées une seule fois au démarrage
-_jwks_cache: dict | None = None
+_jwk_client: PyJWKClient | None = None
 
 
-def _get_jwks() -> dict:
-    """Récupère les clés publiques de Keycloak (endpoint standard OIDC).
+def _get_jwk_client() -> PyJWKClient:
+    """Client JWKS — récupère les clés publiques de Keycloak.
 
     Le cache évite d'appeler Keycloak à chaque requête.
     En intégration, c'est l'équivalent du référentiel de certificats partenaires.
     """
-    global _jwks_cache
-    if _jwks_cache is None:
+    global _jwk_client
+    if _jwk_client is None:
         url = f"{settings.keycloak_url}/protocol/openid-connect/certs"
-        response = httpx.get(url)
-        response.raise_for_status()
-        _jwks_cache = response.json()
-    return _jwks_cache
+        _jwk_client = PyJWKClient(url)
+    return _jwk_client
 
 
 def get_current_user(token: str = Depends(oauth2_scheme)) -> dict:
@@ -49,18 +46,18 @@ def get_current_user(token: str = Depends(oauth2_scheme)) -> dict:
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        jwks = _get_jwks()
+        jwk_client = _get_jwk_client()
+        signing_key = jwk_client.get_signing_key_from_jwt(token)
         payload = jwt.decode(
             token,
-            jwks,
+            signing_key.key,
             algorithms=["RS256"],
             audience="account",
-            options={"verify_aud": True},
         )
         if payload.get("sub") is None:
             raise credentials_exception
         return payload
-    except JWTError:
+    except (jwt.exceptions.PyJWTError, Exception):
         raise credentials_exception
 
 
