@@ -6,6 +6,8 @@ from resto_api.config import settings
 def get_connection():
     """Ouvre une connexion AMQP vers RabbitMQ."""
     params = pika.URLParameters(settings.rabbitmq_url)
+    params.connection_attempts = 1
+    params.socket_timeout = 5
     return pika.BlockingConnection(params)
 
 

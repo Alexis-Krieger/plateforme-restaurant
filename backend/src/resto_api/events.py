@@ -12,4 +12,4 @@ def publish_event(topic: str, key: str, event: dict) -> None:
         key=key,
         value=json.dumps(event),
     )
-    producer.flush()
+    producer.flush(timeout=5)
