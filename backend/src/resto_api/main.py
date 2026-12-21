@@ -137,7 +137,10 @@ def health_check(db: Session = Depends(get_db)):
 @app.get("/search")
 def search(q: str, user: dict = Depends(get_current_user)):
     """Recherche des restaurants par texte (nom, adresse, plats)."""
-    return search_restaurants(q)
+    try:
+        return search_restaurants(q)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Recherche indisponible")
 # ── Restaurants ──────────────────────────────────────────────
 
 @app.post("/restaurants", response_model=RestaurantRead, status_code=201)
@@ -150,7 +153,10 @@ def create_restaurant(data: RestaurantCreate, db: Session = Depends(get_db), use
     db.refresh(restaurant)
     cache_delete("restaurants:*")
     logger.info("Restaurant %d créé : %s", restaurant.id, restaurant.name)
-    index_restaurant(restaurant.id, restaurant.name, restaurant.address, [])
+    try:
+        index_restaurant(restaurant.id, restaurant.name, restaurant.address, [])
+    except Exception:
+        logger.warning("Indexation OpenSearch échouée pour restaurant %d", restaurant.id)
     return restaurant
 
 
@@ -204,7 +210,10 @@ def create_menu_item(
     cache_delete(f"menu:{restaurant_id}")
     logger.info("Article '%s' ajouté au restaurant %d", item.name, restaurant_id)
     items = db.query(MenuItem).filter(MenuItem.restaurant_id == item.restaurant_id).all()
-    index_restaurant(item.restaurant_id, restaurant.name, restaurant.address, [i.name for i in items])    
+    try:
+        index_restaurant(item.restaurant_id, restaurant.name, restaurant.address, [i.name for i in items])
+    except Exception:
+        logger.warning("Indexation OpenSearch échouée pour restaurant %d", item.restaurant_id)
     return item
 
 
