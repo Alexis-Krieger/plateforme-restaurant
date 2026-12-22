@@ -213,6 +213,19 @@ cd backend && uv run pytest tests/ -v
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/resto_api/storage.py` | Module S3 — `upload_file`, `get_file`, `delete_file` via boto3 |
+| `backend/src/resto_api/config.py` | Ajout de `s3_url` et `s3_bucket` |
+| `backend/src/resto_api/models.py` | Ajout colonne `image_key` (nullable) sur MenuItem |
+| `backend/src/resto_api/schemas.py` | Ajout `image_key` dans MenuItemRead |
+| `backend/src/resto_api/main.py` | Endpoints `POST /menu-items/{id}/photo` et `GET /images/{path}` |
+| `frontend/src/api.ts` | Fonction `uploadPhoto()` (FormData) |
+| `frontend/src/pages/RestaurantDetail.tsx` | Affichage image + bouton upload (restaurateur) |
+| `backend/tests/test_storage.py` | 5 tests : upload OK, serve, 404, rôle 403, sans auth 401 |
+
 ## Concepts clés à apprendre
 
 - [x] S3 (bucket, object, key)

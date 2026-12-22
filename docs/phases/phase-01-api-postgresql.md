@@ -301,6 +301,20 @@ uv run pytest tests/ -v
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/resto_api/__init__.py` | Point d'entrée Uvicorn — lance le serveur via `uv run resto-api` |
+| `backend/src/resto_api/config.py` | Configuration centralisée (BaseSettings) — URL base de données |
+| `backend/src/resto_api/database.py` | Connexion PostgreSQL — engine, session factory, `get_db()` |
+| `backend/src/resto_api/models.py` | Modèles SQLAlchemy — tables Restaurant, MenuItem, Order |
+| `backend/src/resto_api/schemas.py` | Schémas Pydantic — contrats d'échange API (Create / Read) |
+| `backend/src/resto_api/main.py` | Routes CRUD + health check + logs + gestionnaire d'erreurs |
+| `backend/alembic/` | Migrations versionnées du schéma DB |
+| `backend/tests/conftest.py` | Fixtures pytest — base de test, client HTTP, isolation |
+| `backend/tests/test_orders.py` | 9 tests d'intégration (CRUD complet + erreurs) |
+
 ## Concepts clés appris
 
 - [x] Transactions ACID

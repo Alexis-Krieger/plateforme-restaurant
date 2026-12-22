@@ -226,6 +226,18 @@ cd backend && uv run pytest tests/ -v
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/resto_api/search.py` | Module OpenSearch — `ensure_index`, `index_restaurant`, `search_restaurants` |
+| `backend/src/resto_api/reindex.py` | Réindexation complète PostgreSQL → OpenSearch (batch de rattrapage) |
+| `backend/src/resto_api/config.py` | Ajout de `opensearch_url` |
+| `backend/src/resto_api/main.py` | Indexation à l'écriture + endpoint `GET /search?q=...` |
+| `frontend/src/api.ts` | Fonction `searchRestaurants(query)` |
+| `frontend/src/pages/RestaurantList.tsx` | Formulaire de recherche + affichage du score |
+| `backend/tests/test_search.py` | 2 tests avec mock : résultats retournés, auth requise |
+
 ## Concepts clés à apprendre
 
 - [x] OpenSearch (moteur de recherche, fork Elasticsearch)

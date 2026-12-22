@@ -129,6 +129,18 @@ Push → Lint (ruff) → Audit (pip-audit) → Tests (pytest) → Build Docker �
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `.github/workflows/ci.yml` | Pipeline GitHub Actions — lint, audit, tests, build Docker, push GHCR |
+| `backend/src/resto_api/auth.py` | Migration python-jose → PyJWT (correction CVE) |
+| `backend/src/resto_api/main.py` | try/except sur OpenSearch, RabbitMQ, Kafka (dégradation gracieuse pour la CI) |
+| `backend/src/resto_api/events.py` | `flush(timeout=5)` — évite le blocage infini en CI |
+| `backend/src/resto_api/messaging.py` | `connection_attempts=1, socket_timeout=5` — timeout RabbitMQ |
+| `backend/tests/test_storage.py` | `@pytest.mark.skipif(CI)` sur les tests S3 |
+| `backend/pyproject.toml` | Config ruff : règles ignorées (B008, BLE001, DTZ003) |
+
 ## Erreurs rencontrées (toute la phase)
 
 | Problème | Cause | Solution |

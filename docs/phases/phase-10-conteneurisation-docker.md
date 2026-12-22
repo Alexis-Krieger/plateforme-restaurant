@@ -166,6 +166,20 @@ docker compose up --build -d
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/Dockerfile` | Image Docker de l'API — python:3.11-slim + uv + code source |
+| `backend/.dockerignore` | Exclut .venv et __pycache__ du contexte de build |
+| `frontend/Dockerfile` | Multi-stage build — Node (build) → Nginx (serve) |
+| `frontend/.dockerignore` | Exclut node_modules et dist |
+| `frontend/nginx.conf` | Config Nginx — `try_files` pour le SPA React Router |
+| `compose.yaml` | Orchestre les 12 services (infra + app) en une commande |
+| `keycloak/resto-realm.json` | Import automatique du realm Keycloak (infrastructure as code) |
+| `backend/src/resto_api/config.py` | Migration BaseModel → BaseSettings (lit les env vars) |
+| `backend/alembic/env.py` | Lecture de DATABASE_URL depuis l'environnement |
+
 ## Concepts clés à apprendre
 
 - [x] Dockerfile (FROM, COPY, RUN, CMD, EXPOSE)

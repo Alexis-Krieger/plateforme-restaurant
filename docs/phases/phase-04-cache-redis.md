@@ -167,6 +167,15 @@ cd backend && uv run pytest tests/ -v
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/resto_api/cache.py` | Module cache Redis — `cache_get`, `cache_set`, `cache_delete` (cache-aside) |
+| `backend/src/resto_api/config.py` | Ajout de `redis_url` |
+| `backend/src/resto_api/main.py` | Cache-aside sur les GET + invalidation sur les POST |
+| `backend/tests/test_cache.py` | 4 tests : cache hit, invalidation create, invalidation menu, TTL |
+
 ## Concepts clés à apprendre
 
 - [x] Redis (clé/valeur en mémoire, TTL)

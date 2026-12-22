@@ -199,6 +199,17 @@ cd backend && uv run pytest tests/ -v
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/resto_api/events.py` | Publication Kafka — `publish_event` (publish-subscribe) |
+| `backend/src/resto_api/notification_worker.py` | Consumer Kafka (group: notification-service) — envoie des emails |
+| `backend/src/resto_api/analytics_worker.py` | Consumer Kafka (group: analytics-service) — trace pour analyse |
+| `backend/src/resto_api/config.py` | Ajout de `kafka_bootstrap_servers` |
+| `backend/src/resto_api/main.py` | Ajout `publish_event()` dans `create_order` |
+| `backend/tests/test_events.py` | 2 tests avec mock : événement Kafka publié, contenu correct |
+
 ## Concepts clés à apprendre
 
 - [x] Kafka (broker, topic, partition, offset)

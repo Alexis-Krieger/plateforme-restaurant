@@ -145,6 +145,20 @@ En-têtes à configurer :
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `nginx/reverse-proxy.conf` | Config Nginx — TLS termination, proxy API/frontend/Keycloak, security headers, rate limiting |
+| `certs/resto.local.pem` | Certificat TLS local (mkcert) — gitignored |
+| `certs/resto.local-key.pem` | Clé privée TLS — gitignored |
+| `compose.yaml` | Ajout du service `reverse-proxy` (Nginx) avec montage des certs |
+| `keycloak/resto-realm.json` | Ajout de `resto.local` dans redirectUris et webOrigins |
+| `frontend/src/api.ts` | URLs relatives (`/api`) au lieu de `localhost:8000` |
+| `frontend/src/keycloak.ts` | URL relative (`/auth`) au lieu de `localhost:8080` |
+| `frontend/src/main.tsx` | Rafraîchissement automatique du token JWT (`updateToken(30)`) |
+| `backend/src/resto_api/main.py` | Ajout de `resto.local` dans les origines CORS |
+
 ## Erreurs rencontrées
 
 - **Page blanche sur `http://resto.local`** : Web Crypto API (utilisé par Keycloak JS) n'est pas disponible en HTTP sur un domaine non-localhost. Solution : passer en HTTPS avec mkcert + Nginx.

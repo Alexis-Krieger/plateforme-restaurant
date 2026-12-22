@@ -161,6 +161,20 @@ cd frontend && npm run dev
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `frontend/src/types.ts` | Types TypeScript — miroir des schémas Pydantic (contrat client) |
+| `frontend/src/api.ts` | Connecteur API centralisé — toutes les fonctions fetch |
+| `frontend/src/App.tsx` | Composant racine — routeur principal + barre de navigation |
+| `frontend/src/main.tsx` | Point d'entrée — monte React dans le DOM |
+| `frontend/src/pages/RestaurantList.tsx` | Page liste des restaurants (cliquables) |
+| `frontend/src/pages/RestaurantDetail.tsx` | Page détail — menu + formulaire de commande |
+| `frontend/src/pages/OrderList.tsx` | Page historique des commandes + statut |
+| `frontend/src/index.css` | Styles CSS — reset, classes réutilisables, responsive |
+| `backend/src/resto_api/main.py` | Ajout du middleware CORS (autorise le frontend) |
+
 ## Concepts clés appris
 
 - [x] Composants React (découpage en briques réutilisables)

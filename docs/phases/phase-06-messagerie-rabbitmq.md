@@ -205,6 +205,16 @@ cd backend && uv run python -m resto_api.worker
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/resto_api/messaging.py` | Publication RabbitMQ — `get_connection`, `publish_message` (point-à-point) |
+| `backend/src/resto_api/worker.py` | Consumer RabbitMQ — écoute `order_created`, envoie un email (MailHog) |
+| `backend/src/resto_api/config.py` | Ajout de `rabbitmq_url`, `smtp_host`, `smtp_port` |
+| `backend/src/resto_api/main.py` | Ajout `publish_message()` dans `create_order` |
+| `backend/tests/test_messaging.py` | 2 tests avec mock : publication appelée, contenu correct |
+
 ## Concepts clés à apprendre
 
 - [x] RabbitMQ (broker, queue, exchange)

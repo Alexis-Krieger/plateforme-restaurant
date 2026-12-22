@@ -111,6 +111,14 @@ Non implémenté (nécessite plusieurs nœuds) — le concept est couvert.
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/resto_api/cache.py` | Ajout retry (tenacity), circuit breaker (pybreaker), timeouts, fallback graceful degradation |
+
+Le code de résilience est concentré dans `cache.py` — les fonctions publiques (`cache_get/set/delete`) enveloppent les fonctions internes (`_cache_get/set/delete`) avec retry + circuit breaker + fallback.
+
 ## Erreurs rencontrées
 
 | Problème | Cause | Solution |

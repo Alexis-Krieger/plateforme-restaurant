@@ -123,6 +123,15 @@ grep -n "resto_dev_2026" compose.yaml
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/resto_api/config.py` | Ajout `_read_vault_secret()` + `_build_settings()` — lit les secrets depuis OpenBao |
+| `openbao/init-secrets.sh` | Script d'initialisation — écrit les secrets dans le coffre-fort au démarrage |
+| `compose.yaml` | Services `openbao` + `openbao-init`, remplacement des secrets par des placeholders |
+| `.env` | Mots de passe dev externalisés (gitignored) — référencés via `${VARIABLE}` dans compose |
+
 ## Erreurs rencontrées
 
 - **`password authentication failed for user "placeholder"`** : l'API démarrait avant que les secrets soient injectés dans OpenBao. Solution : script d'init `openbao/init-secrets.sh` + service `openbao-init` qui s'exécute automatiquement.

@@ -125,6 +125,14 @@ cd backend && uv run pytest tests/ -v
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/resto_api/scheduler.py` | Ordonnanceur APScheduler — purge quotidienne + réindexation toutes les 6h |
+| `backend/src/resto_api/reindex.py` | Réutilisé par le scheduler (créé en Phase 8) |
+| `backend/tests/test_scheduler.py` | 2 tests : purge supprime les anciennes + garde les récentes |
+
 ## Concepts clés à apprendre
 
 - [x] APScheduler (ordonnanceur Python)

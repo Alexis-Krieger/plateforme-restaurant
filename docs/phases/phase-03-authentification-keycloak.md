@@ -325,6 +325,20 @@ cd backend && uv run pytest tests/ -v
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/resto_api/auth.py` | Vérification JWT — décode le token, vérifie la signature et les rôles |
+| `backend/src/resto_api/config.py` | Ajout de `keycloak_url` |
+| `backend/src/resto_api/main.py` | Protection des endpoints avec `Depends(get_current_user)` et `Depends(require_role(...))` |
+| `frontend/src/keycloak.ts` | Configuration du client Keycloak JS (url, realm, clientId) |
+| `frontend/src/main.tsx` | Initialisation Keycloak avant le montage de React (`login-required`) |
+| `frontend/src/api.ts` | Ajout de `authHeaders()` — injecte le Bearer token dans les requêtes |
+| `frontend/src/App.tsx` | Affichage du nom utilisateur + bouton déconnexion |
+| `backend/tests/conftest.py` | Faux utilisateurs (FAKE_CLIENT, FAKE_RESTAURATEUR) pour les tests |
+| `backend/tests/test_orders.py` | 15 tests (9 métier + 3 sans token → 401 + 3 mauvais rôle → 403) |
+
 ## Concepts clés à apprendre
 
 - [x] OAuth2 (authorization code flow)

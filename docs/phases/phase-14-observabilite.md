@@ -121,6 +121,15 @@ docker compose start redis && sleep 35 && docker compose ps api  # → healthy
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/resto_api/logging_config.py` | Logs structurés JSON — `setup_logging()` avec pythonjsonlogger |
+| `backend/src/resto_api/main.py` | Middleware de log (durée, statut, IP) + health check approfondi + métriques Prometheus |
+| `prometheus/prometheus.yml` | Config Prometheus — scrape l'API toutes les 15s |
+| `compose.yaml` | Services Prometheus (9091) + Grafana (3000) + healthcheck Docker sur l'API |
+
 ## Erreurs rencontrées
 
 | Problème | Cause | Solution |

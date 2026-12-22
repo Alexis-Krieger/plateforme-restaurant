@@ -200,6 +200,23 @@ kubectl get pods -n resto                        # Un nouveau pod remplace l'anc
 
 ---
 
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `k8s/namespace.yaml` | Namespace `resto` — isolation logique des ressources |
+| `k8s/api-deployment.yaml` | Deployment de l'API (réplicas, image, env vars) |
+| `k8s/api-service.yaml` | Service exposant l'API (NodePort:30080) |
+| `k8s/api-configmap.yaml` | Configuration non sensible (URLs des services) |
+| `k8s/api-secret.yaml` | Secrets encodés base64 (mots de passe) |
+| `k8s/postgres-statefulset.yaml` | StatefulSet PostgreSQL + PVC (stockage persistant) |
+| `k8s/postgres-service.yaml` | Service PostgreSQL (ClusterIP interne) |
+| `k8s/redis-deployment.yaml` | Deployment Redis |
+| `k8s/redis-service.yaml` | Service Redis |
+| `k8s/frontend-deployment.yaml` | Deployment du frontend Nginx |
+| `k8s/frontend-service.yaml` | Service frontend |
+| `k8s/ingress.yaml` | Point d'entrée HTTP — routage `/api/*` → API, `/*` → frontend |
+
 ## Erreurs rencontrées
 
 - **`ErrImageNeverPull`** : l'image `resto-frontend:local` n'avait pas été chargée dans minikube. Fix : `minikube image load <image>`
