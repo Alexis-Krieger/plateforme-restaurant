@@ -11,7 +11,7 @@ def test_search_returns_results(client):
         {"id": 1, "score": 0.5, "name": "Chez Luigi", "address": "12 rue", "menu_items": "pizza"}
     ]
 
-    with patch("resto_api.main.search_restaurants", return_value=mock_results):
+    with patch("resto_api.routers.search.search_restaurants", return_value=mock_results):
         response = client.get("/search?q=pizza")
         assert response.status_code == 200
         data = response.json()

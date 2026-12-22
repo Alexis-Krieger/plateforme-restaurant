@@ -10,7 +10,7 @@ def test_order_publishes_kafka_event(client):
     client.post("/restaurants/1/menu-items", json={"name": "Plat", "price": 10.0})
 
     authenticate_as_client()
-    with patch("resto_api.main.publish_event") as mock_event:
+    with patch("resto_api.routers.orders.publish_event") as mock_event:
         response = client.post("/orders", json={
             "restaurant_id": 1,
             "customer_name": "Alice",
@@ -29,7 +29,7 @@ def test_kafka_event_contains_order_data(client):
     client.post("/restaurants/1/menu-items", json={"name": "Plat", "price": 10.0})
 
     authenticate_as_client()
-    with patch("resto_api.main.publish_event") as mock_event:
+    with patch("resto_api.routers.orders.publish_event") as mock_event:
         client.post("/orders", json={
             "restaurant_id": 1,
             "customer_name": "Bob",

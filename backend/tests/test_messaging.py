@@ -10,7 +10,7 @@ def test_order_publishes_message(client):
     client.post("/restaurants/1/menu-items", json={"name": "Plat", "price": 10.0})
 
     authenticate_as_client()
-    with patch("resto_api.main.publish_message") as mock_publish:
+    with patch("resto_api.routers.orders.publish_message") as mock_publish:
         response = client.post("/orders", json={
             "restaurant_id": 1,
             "customer_name": "Alice",
@@ -35,7 +35,7 @@ def test_order_message_contains_order_id(client):
     client.post("/restaurants/1/menu-items", json={"name": "Plat", "price": 10.0})
 
     authenticate_as_client()
-    with patch("resto_api.main.publish_message") as mock_publish:
+    with patch("resto_api.routers.orders.publish_message") as mock_publish:
         client.post("/orders", json={
             "restaurant_id": 1,
             "customer_name": "Bob",
