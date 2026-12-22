@@ -24,3 +24,14 @@ Suivi de ma progression à travers les 16 phases de construction de la plateform
 Détail de chaque phase dans le dossier [phases/](phases/).
 
 Architecture C4 (Context, Container, Component) : [architecture-c4.md](architecture-c4.md)
+
+---
+
+## Améliorations post-projet
+
+| Amélioration | Statut |
+|---|---|
+| Commentaires et docstrings sur les 18 fichiers backend | ✅ Fait |
+| Tableau fichiers/rôle dans les 16 docs de phase | ✅ Fait |
+| README projet (architecture, stack, phases) | ✅ Fait |
+| Refactoring routers — découpe de `main.py` en 5 routers | ✅ Fait |

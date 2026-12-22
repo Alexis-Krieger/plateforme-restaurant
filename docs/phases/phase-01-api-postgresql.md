@@ -310,7 +310,12 @@ uv run pytest tests/ -v
 | `backend/src/resto_api/database.py` | Connexion PostgreSQL — engine, session factory, `get_db()` |
 | `backend/src/resto_api/models.py` | Modèles SQLAlchemy — tables Restaurant, MenuItem, Order |
 | `backend/src/resto_api/schemas.py` | Schémas Pydantic — contrats d'échange API (Create / Read) |
-| `backend/src/resto_api/main.py` | Routes CRUD + health check + logs + gestionnaire d'erreurs |
+| `backend/src/resto_api/main.py` | Setup app + middlewares + include_router (refactorisé post-projet) |
+| `backend/src/resto_api/routers/health.py` | Route `/health` — health check des dépendances |
+| `backend/src/resto_api/routers/restaurants.py` | CRUD restaurants + menu items |
+| `backend/src/resto_api/routers/orders.py` | CRUD commandes + publication RabbitMQ/Kafka |
+| `backend/src/resto_api/routers/images.py` | Upload photo + proxy S3 |
+| `backend/src/resto_api/routers/search.py` | Recherche full-text OpenSearch |
 | `backend/alembic/` | Migrations versionnées du schéma DB |
 | `backend/tests/conftest.py` | Fixtures pytest — base de test, client HTTP, isolation |
 | `backend/tests/test_orders.py` | 9 tests d'intégration (CRUD complet + erreurs) |
