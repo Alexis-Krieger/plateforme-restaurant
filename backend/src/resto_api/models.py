@@ -1,3 +1,10 @@
+"""Modèles SQLAlchemy — définition des tables PostgreSQL.
+
+Chaque classe = une table. Les types Python (Mapped[int], Mapped[str]) guident les types SQL.
+ForeignKey = contrainte d'intégrité (contrôle de référentiel).
+relationship = raccourci Python pour naviguer entre objets liés (pas une colonne en base).
+"""
+
 import enum
 from datetime import datetime
 

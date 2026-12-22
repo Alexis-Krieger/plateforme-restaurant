@@ -1,3 +1,10 @@
+"""Connexion PostgreSQL — engine, session et injection de dépendance.
+
+Engine = pool de connexions TCP vers PostgreSQL (un seul pour toute l'app).
+SessionLocal = fabrique de sessions (une session par requête API).
+get_db() = générateur qui prête une session à une route et la ferme après.
+"""
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 

@@ -1,3 +1,11 @@
+"""Point central de l'API — définit toutes les routes (endpoints).
+
+Chaque route orchestre : authentification → validation → persistance → cache → indexation → réponse.
+C'est un contrôleur (au sens MVC) ou un middleware d'intégration : il relie les modules sans
+contenir de logique métier complexe. Les dépendances optionnelles (OpenSearch, RabbitMQ, Kafka)
+sont appelées en try/except pour que l'API reste fonctionnelle même si un service annexe est down.
+"""
+
 import logging
 import os
 import time

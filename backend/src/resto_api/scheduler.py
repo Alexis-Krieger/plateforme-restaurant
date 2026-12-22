@@ -1,3 +1,16 @@
+"""Planificateur de tâches périodiques — cron interne (Phase 14).
+
+APScheduler exécute des fonctions selon un planning (cron ou intervalle).
+Ce processus tourne à côté de l'API, dans un conteneur ou terminal dédié.
+
+Deux jobs planifiés :
+- purge_old_orders : supprime les commandes livrées de plus de 30 jours (hygiène de base)
+- reindex_all : reconstruit l'index OpenSearch depuis PostgreSQL (rattrapage de désync)
+
+En intégration, c'est un ordonnanceur de batch — l'équivalent d'un cron Unix
+ou d'un scheduler Talend/Control-M.
+"""
+
 import logging
 from datetime import datetime, timedelta
 
@@ -16,7 +29,11 @@ logging.basicConfig(
 
 
 def purge_old_orders():
-    """Supprime les commandes terminées de plus de 30 jours."""
+    """Supprime les commandes livrées de plus de 30 jours.
+
+    Ouvre sa propre session DB (pas d'injection FastAPI ici, c'est un batch).
+    Le finally garantit la fermeture même si la requête échoue.
+    """
     db = SessionLocal()
     try:
         cutoff = datetime.utcnow() - timedelta(days=30)
@@ -37,12 +54,10 @@ def purge_old_orders():
 
 
 def main():
+    """Démarre le scheduler — boucle infinie, s'arrête sur Ctrl+C."""
     scheduler = BlockingScheduler()
 
-    # Purge tous les jours à 3h00
     scheduler.add_job(purge_old_orders, "cron", hour=3, minute=0, id="purge_orders")
-
-    # Réindexation OpenSearch toutes les 6 heures
     scheduler.add_job(reindex_all, "interval", hours=6, id="reindex_opensearch")
 
     logger.info("[scheduler] Démarré — jobs planifiés :")

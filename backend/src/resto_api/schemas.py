@@ -1,3 +1,10 @@
+"""Schémas Pydantic — contrats d'échange de l'API (entrée / sortie).
+
+Create = ce que le client envoie (peu de champs, validés automatiquement).
+Read   = ce que l'API renvoie (tous les champs, y compris ceux générés par la base).
+Pydantic rejette les données invalides avec une erreur 422 — pas de validation manuelle.
+"""
+
 from datetime import datetime
 
 from pydantic import BaseModel

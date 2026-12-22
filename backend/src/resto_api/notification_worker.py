@@ -1,3 +1,16 @@
+"""Worker de notification Kafka — envoie des emails sur événements (Phase 10).
+
+Contrairement au worker RabbitMQ (worker.py) qui consomme des messages point-à-point,
+ce worker est un consumer Kafka : il lit un flux d'événements partagé.
+
+group.id = "notification-service" : Kafka sait où ce consumer en est dans le flux (offset).
+Si le worker redémarre, il reprend là où il s'est arrêté.
+auto.offset.reset = "earliest" : au premier démarrage, lire depuis le début du topic.
+
+poll(timeout=1.0) : attend 1s max un message, puis reboucle. Ça permet au KeyboardInterrupt
+de couper proprement (sinon la boucle ne rend jamais la main).
+"""
+
 import json
 import smtplib
 from email.message import EmailMessage
@@ -8,6 +21,7 @@ from resto_api.config import settings
 
 
 def send_email(to: str, subject: str, body: str) -> None:
+    """Envoie un email via SMTP (MailHog en dev)."""
     msg = EmailMessage()
     msg["From"] = "notifications@plateforme.local"
     msg["To"] = to
@@ -19,6 +33,7 @@ def send_email(to: str, subject: str, body: str) -> None:
 
 
 def main():
+    """Boucle de consommation Kafka — filtre les événements order_created."""
     consumer = Consumer({
         "bootstrap.servers": settings.kafka_bootstrap_servers,
         "group.id": "notification-service",
@@ -54,6 +69,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        # Ferme proprement le consumer — commit l'offset pour ne pas relire les mêmes messages
         consumer.close()
 
 
