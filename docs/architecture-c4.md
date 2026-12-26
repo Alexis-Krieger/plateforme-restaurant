@@ -15,6 +15,10 @@ graph TB
         workers["<b>Workers</b><br/><i>Traitement commandes (RabbitMQ)<br/>Notifications + Analytics (Kafka)</i>"]
     end
 
+    subgraph data_ext [" "]
+        data_platform["<b>Plateforme Data</b><br/><i>Pipeline ELT, entrepôt analytique<br/>orchestré par Airflow</i>"]
+    end
+
     client(["<b>Client</b><br/><i>Consulte les restaurants<br/>passe des commandes</i>"])
     restaurateur(["<b>Restaurateur</b><br/><i>Gère son menu<br/>traite les commandes</i>"])
     plateforme["<b>Plateforme Restaurant</b><br/><i>Consulter des restaurants<br/>passer et suivre des commandes</i>"]
@@ -23,19 +27,22 @@ graph TB
     restaurateur -- "Gère le menu<br/>HTTPS" --> plateforme
     plateforme -- "Publie commandes<br/>RabbitMQ (AMQP)" --> workers
     plateforme -- "Publie événements<br/>Kafka" --> workers
+    plateforme -- "Données source<br/>PostgreSQL" --> data_platform
 
     style plateforme fill:#438DD5,stroke:#2E6295,color:#fff
     style client fill:#08427B,stroke:#073B6F,color:#fff
     style restaurateur fill:#08427B,stroke:#073B6F,color:#fff
     style workers fill:#438DD5,stroke:#2E6295,color:#fff
+    style data_platform fill:#438DD5,stroke:#2E6295,color:#fff
     style ext fill:none,stroke:none
+    style data_ext fill:none,stroke:none
 ```
 
 > Bleu foncé = acteurs, bleu = système interne.
 
 ---
 
-## Niveau 2 — Container (état actuel : Phases 1-10)
+## Niveau 2 — Container (état actuel : Phases 1-17)
 
 Les briques techniques déployées et leurs communications.
 
@@ -58,6 +65,13 @@ graph TB
         mailhog[("<b>MailHog</b><br/><i>Docker</i><br/>Capture emails (dev)")]
         opensearch[("<b>OpenSearch 2.19</b><br/><i>Docker</i><br/>Recherche textuelle")]
         scheduler["<b>Scheduler</b><br/><i>Python / APScheduler</i><br/>Purge + réindexation"]
+
+        subgraph data_pipeline ["Pipeline Data (Phase 17)"]
+            airflow["<b>Airflow</b><br/><i>Docker / LocalExecutor</i><br/>Orchestrateur DAG"]
+            dlt["<b>dlt</b><br/><i>Python / dlt</i><br/>Extract-Load incrémental"]
+            dbt["<b>dbt</b><br/><i>dbt-duckdb</i><br/>Transform (SQL)"]
+            duckdb[("<b>DuckDB</b><br/><i>Fichier local</i><br/>Entrepôt analytique OLAP")]
+        end
     end
 
     client -- "Navigue<br/>HTTP :80 (Nginx)" --> spa
@@ -77,6 +91,11 @@ graph TB
     scheduler -- "Purge commandes<br/>psycopg3" --> db
     scheduler -- "Réindexe<br/>REST :9200" --> opensearch
     api -- "Lit / écrit<br/>psycopg3, port 5432" --> db
+    airflow -- "Orchestre<br/>BashOperator" --> dlt
+    airflow -- "Orchestre<br/>BashOperator" --> dbt
+    dlt -- "Extrait données<br/>psycopg3, port 5432" --> db
+    dlt -- "Charge raw<br/>fichier .duckdb" --> duckdb
+    dbt -- "Transform<br/>staging → marts" --> duckdb
 
     style client fill:#08427B,stroke:#073B6F,color:#fff
     style spa fill:#438DD5,stroke:#2E6295,color:#fff
@@ -93,6 +112,11 @@ graph TB
     style mailhog fill:#438DD5,stroke:#2E6295,color:#fff
     style opensearch fill:#438DD5,stroke:#2E6295,color:#fff
     style scheduler fill:#438DD5,stroke:#2E6295,color:#fff
+    style airflow fill:#438DD5,stroke:#2E6295,color:#fff
+    style dlt fill:#438DD5,stroke:#2E6295,color:#fff
+    style dbt fill:#438DD5,stroke:#2E6295,color:#fff
+    style duckdb fill:#438DD5,stroke:#2E6295,color:#fff
+    style data_pipeline fill:#f5f5ff,stroke:#99a,color:#333
     style plateforme fill:#eee,stroke:#aaa,color:#333
 ```
 
@@ -132,6 +156,13 @@ graph TB
             keycloak["<b>Keycloak</b><br/>OAuth2/OIDC"]
             openbao["<b>OpenBao</b><br/>Secrets"]
         end
+
+        subgraph analytics ["Analytics"]
+            airflow["<b>Airflow</b><br/>Orchestration DAG"]
+            dlt["<b>dlt</b><br/>Extract-Load"]
+            dbt["<b>dbt</b><br/>Transform SQL"]
+            duckdb["<b>DuckDB</b><br/>OLAP"]
+        end
     end
 
     client --> spa
@@ -146,6 +177,11 @@ graph TB
     api --> opensearch
     api -- "Valide JWT" --> keycloak
     api -- "Récupère secrets" --> openbao
+    airflow -- "Orchestre" --> dlt
+    airflow -- "Orchestre" --> dbt
+    dlt -- "Extrait" --> db
+    dlt -- "Charge" --> duckdb
+    dbt -- "Transform" --> duckdb
 
     style client fill:#08427B,stroke:#073B6F,color:#fff
     style spa fill:#438DD5,stroke:#2E6295,color:#fff
@@ -161,11 +197,15 @@ graph TB
     style kafka fill:#438DD5,stroke:#2E6295,color:#fff
     style keycloak fill:#438DD5,stroke:#2E6295,color:#fff
     style openbao fill:#438DD5,stroke:#2E6295,color:#fff
+    style airflow fill:#438DD5,stroke:#2E6295,color:#fff
+    style dlt fill:#438DD5,stroke:#2E6295,color:#fff
+    style dbt fill:#438DD5,stroke:#2E6295,color:#fff
+    style duckdb fill:#438DD5,stroke:#2E6295,color:#fff
 ```
 
 ---
 
-## Niveau 3 — Component : API REST (Phases 1-10)
+## Niveau 3 — Component : API REST (Phases 1-16)
 
 Les composants internes du container API.
 
@@ -259,6 +299,67 @@ graph TB
     style api fill:#eee,stroke:#aaa,color:#333
 ```
 
+## Niveau 3 — Component : Pipeline Data (Phase 17)
+
+Les composants internes du pipeline ELT analytique.
+
+```mermaid
+graph TB
+    db[("<b>PostgreSQL 18</b><br/>resto_db (OLTP)")]
+    duckdb[("<b>DuckDB</b><br/>analytics.duckdb (OLAP)")]
+
+    subgraph airflow_svc ["Airflow (Docker)"]
+        dag["<b>resto_elt_dag.py</b><br/><i>DAG 3 étapes</i><br/>schedule @daily, retry 2x"]
+    end
+
+    subgraph extract_load ["Extract-Load (dlt)"]
+        elt_script["<b>elt_pipeline_dlt.py</b><br/><i>dlt + psycopg3</i><br/>3 tables, curseur created_at"]
+    end
+
+    subgraph transform ["Transform (dbt)"]
+        stg_restaurants["<b>stg_restaurants</b><br/><i>view</i><br/>Renommage colonnes"]
+        stg_menu_items["<b>stg_menu_items</b><br/><i>view</i><br/>Renommage colonnes"]
+        stg_orders["<b>stg_orders</b><br/><i>view</i><br/>Renommage colonnes"]
+        mart_revenue["<b>mart_revenue_by_restaurant</b><br/><i>table</i><br/>CA, nb commandes, panier moyen"]
+        mart_orders["<b>mart_orders_per_day</b><br/><i>table</i><br/>Commandes et CA par jour"]
+        mart_items["<b>mart_top_items</b><br/><i>table</i><br/>Plats par restaurant"]
+        sources_yml["<b>sources.yml</b><br/><i>Déclaration sources raw</i>"]
+        schema_yml["<b>schema.yml</b><br/><i>Tests dbt</i><br/>unique, not_null, accepted_values"]
+    end
+
+    dag -- "Étape 1 : BashOperator<br/>python scripts/elt_pipeline_dlt.py" --> elt_script
+    dag -- "Étape 2 : BashOperator<br/>dbt run" --> stg_restaurants
+    dag -- "Étape 3 : BashOperator<br/>dbt test" --> schema_yml
+    elt_script -- "Extrait<br/>psycopg3, port 5432" --> db
+    elt_script -- "Charge schema raw<br/>chargement incrémental" --> duckdb
+    stg_restaurants -- "Lit raw.restaurants" --> sources_yml
+    stg_menu_items -- "Lit raw.menu_items" --> sources_yml
+    stg_orders -- "Lit raw.orders" --> sources_yml
+    sources_yml -- "Pointe vers<br/>schema raw" --> duckdb
+    mart_revenue -- "ref(stg_restaurants)<br/>ref(stg_orders)" --> stg_restaurants
+    mart_revenue -- "ref(stg_orders)" --> stg_orders
+    mart_orders -- "ref(stg_orders)" --> stg_orders
+    mart_items -- "ref(stg_menu_items)" --> stg_menu_items
+
+    style db fill:#438DD5,stroke:#2E6295,color:#fff
+    style duckdb fill:#438DD5,stroke:#2E6295,color:#fff
+    style dag fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style elt_script fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style stg_restaurants fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style stg_menu_items fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style stg_orders fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style mart_revenue fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style mart_orders fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style mart_items fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style sources_yml fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style schema_yml fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style airflow_svc fill:#eee,stroke:#aaa,color:#333
+    style extract_load fill:#eee,stroke:#aaa,color:#333
+    style transform fill:#eee,stroke:#aaa,color:#333
+```
+
+---
+
 ## Niveau 3 — Component : Frontend React (Phases 2-3)
 
 ```mermaid
@@ -334,3 +435,4 @@ graph TB
 | 2026-12-15 | 14 | Observabilité. Logs structurés JSON (python-json-logger), métriques Prometheus (prometheus-fastapi-instrumentator), dashboard Grafana (4 signaux dorés), health checks approfondis (PostgreSQL + Redis), healthcheck Docker |
 | 2026-12-19 | 15 | Haute disponibilité et résilience. Retry avec backoff (tenacity), circuit breaker (pybreaker), timeouts Redis, dégradation gracieuse (cache → None si Redis down). Concepts réplication/failover |
 | 2026-12-21 | 16 | CI/CD et DevSecOps. Pipeline GitHub Actions (lint ruff, audit pip-audit, tests pytest, build Docker, push GHCR). Migration python-jose → PyJWT (CVE). Dégradation gracieuse OpenSearch/Kafka/RabbitMQ |
+| 2026-12-26 | 17 | Data Engineering. Pipeline ELT : dlt (extract-load incrémental PostgreSQL → DuckDB), dbt (staging views + marts tables), Airflow (orchestration DAG 3 étapes, Docker Compose). Nouveau diagramme Component Pipeline Data |
