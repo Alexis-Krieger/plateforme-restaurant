@@ -1,0 +1,8 @@
+dbt_resto:
+  outputs:
+    dev:
+      type: duckdb
+      path: /opt/airflow/backend/data/analytics.duckdb
+      schema: raw
+      threads: 1
+  target: dev

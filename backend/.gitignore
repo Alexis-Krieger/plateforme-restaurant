@@ -8,3 +8,16 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Base analytique DuckDB (générée par le pipeline ELT)
+data/
+
+# dbt — fichiers générés
+dbt_resto/target/
+dbt_resto/logs/
+
+# dlt — état du pipeline
+.dlt/
+
+# Logs divers
+logs/

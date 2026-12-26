@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: stg_restaurants
+    columns:
+      - name: restaurant_id
+        tests:
+          - unique
+          - not_null
+      - name: restaurant_name
+        tests:
+          - not_null
+
+  - name: stg_orders
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      - name: total
+        tests:
+          - not_null
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['pending', 'confirmed', 'delivered', 'cancelled']
+
+  - name: stg_menu_items
+    columns:
+      - name: item_id
+        tests:
+          - unique
+          - not_null
+      - name: price
+        tests:
+          - not_null

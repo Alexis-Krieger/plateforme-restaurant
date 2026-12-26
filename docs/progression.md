@@ -1,6 +1,6 @@
 # Progression — Capstone Plateforme
 
-Suivi de ma progression à travers les 16 phases de construction de la plateforme.
+Suivi de ma progression à travers les 20 phases de construction de la plateforme.
 
 | Phase | Sujet | Statut |
 |-------|-------|--------|
@@ -20,6 +20,10 @@ Suivi de ma progression à travers les 16 phases de construction de la plateform
 | 14 | Observabilité (logs, métriques, traces) | ✅ **Terminée** |
 | 15 | Haute disponibilité et résilience | ✅ **Terminée** |
 | 16 | CI/CD et DevSecOps | ✅ **Terminée** |
+| 17 | Data Engineering (dlt + dbt + DuckDB + Airflow) | ✅ **Terminée** |
+| 18 | Data Warehouse & Dashboard (ClickHouse + Grafana) | 🔲 **À faire** |
+| 19 | Infrastructure as Code (Terraform) | 🔲 **À faire** |
+| 20 | Déploiement Cloud (AWS ECS) | 🔲 **À faire** |
 
 Détail de chaque phase dans le dossier [phases/](phases/).
 
