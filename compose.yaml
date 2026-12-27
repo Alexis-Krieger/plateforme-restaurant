@@ -83,7 +83,19 @@ services:
       - grafana_data:/var/lib/grafana
     depends_on:
       - prometheus
-      
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.12
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    environment:
+      CLICKHOUSE_DB: resto_analytics
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+  
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     command: start-dev --import-realm
@@ -229,3 +241,4 @@ volumes:
   s3data:
   keycloak_data:
   grafana_data:
+  clickhouse_data:

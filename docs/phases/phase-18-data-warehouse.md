@@ -32,7 +32,7 @@ PostgreSQL ──dlt──▶ ClickHouse (raw) ──dbt──▶ ClickHouse (ma
 
 **Objectif** : Installer le serveur ClickHouse et vérifier qu'il fonctionne.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
 - Installer ClickHouse (binaire natif ou via WSL)
@@ -46,7 +46,7 @@ PostgreSQL ──dlt──▶ ClickHouse (raw) ──dbt──▶ ClickHouse (ma
 
 **Objectif** : Changer la destination du pipeline d'extraction de DuckDB vers ClickHouse.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
 - Installer `dlt[clickhouse]`
@@ -61,7 +61,7 @@ PostgreSQL ──dlt──▶ ClickHouse (raw) ──dbt──▶ ClickHouse (ma
 
 **Objectif** : Faire tourner les mêmes modèles dbt sur ClickHouse.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
 - Installer `dbt-clickhouse`
@@ -75,7 +75,7 @@ PostgreSQL ──dlt──▶ ClickHouse (raw) ──dbt──▶ ClickHouse (ma
 
 **Objectif** : Écrire des requêtes analytiques et mesurer les performances.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
 - Top 10 restaurants par CA (ce mois, ce trimestre)
@@ -89,7 +89,7 @@ PostgreSQL ──dlt──▶ ClickHouse (raw) ──dbt──▶ ClickHouse (ma
 
 **Objectif** : Créer un dashboard de visualisation branché sur ClickHouse.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
 - Installer Grafana, ajouter la datasource ClickHouse
@@ -102,7 +102,7 @@ PostgreSQL ──dlt──▶ ClickHouse (raw) ──dbt──▶ ClickHouse (ma
 
 **Objectif** : Configurer des alertes métier.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
 - Créer une alerte : « si le CA quotidien tombe sous X, notifier »
@@ -117,7 +117,7 @@ PostgreSQL ──dlt──▶ ClickHouse (raw) ──dbt──▶ ClickHouse (ma
 
 **Objectif** : Comprendre pourquoi le stockage colonne est plus rapide pour l'analytique.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
 - Même requête d'agrégation sur PostgreSQL (lignes) et ClickHouse (colonnes)
@@ -138,6 +138,19 @@ PostgreSQL ──dlt──▶ ClickHouse (raw) ──dbt──▶ ClickHouse (ma
 | **Dashboard** | Vue consolidée pour le métier — reporting en temps quasi réel |
 | **Alerting métier** | Supervision business, pas juste technique |
 | **Changement de destination** | Abstraction dlt — même extraction, cible différente |
+
+## Fichiers créés / modifiés
+
+| Fichier | Rôle |
+|---|---|
+| `compose.yaml` | Ajout service ClickHouse (ports 8123/9000, volume) |
+| `backend/scripts/elt_clickhouse.py` | Pipeline dlt : PostgreSQL → ClickHouse |
+| `backend/dbt_resto/profiles.yml` | Profil dbt pointant sur ClickHouse |
+| `backend/dbt_resto/models/staging/sources.yml` | Identifiants tables ClickHouse (préfixe `raw___`) |
+| `backend/dbt_resto/models/marts/mart_revenue_by_restaurant.sql` | Config MergeTree + ORDER BY |
+| `backend/dbt_resto/models/marts/mart_orders_per_day.sql` | Config MergeTree + ORDER BY |
+| `backend/dbt_resto/models/marts/mart_top_items.sql` | Config MergeTree + ORDER BY |
+| `backend/pyproject.toml` | Ajout clickhouse-driver, clickhouse-connect, dbt-clickhouse |
 
 ## Prérequis
 

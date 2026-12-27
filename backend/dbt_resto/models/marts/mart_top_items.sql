@@ -1,4 +1,4 @@
--- Plats disponibles par restaurant
+{{ config(materialized='table', order_by='(restaurant_name, item_name)', engine='MergeTree()') }}-- Plats disponibles par restaurant
 select
     r.restaurant_name,
     m.item_name,

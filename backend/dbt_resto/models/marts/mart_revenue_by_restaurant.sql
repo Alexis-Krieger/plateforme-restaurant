@@ -1,3 +1,4 @@
+{{ config(materialized='table', order_by='(restaurant_name)', engine='MergeTree()') }}
 -- CA et nombre de commandes par restaurant
 select
     r.restaurant_name,

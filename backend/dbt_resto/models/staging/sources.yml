@@ -2,8 +2,12 @@ version: 2
 
 sources:
   - name: raw
-    schema: raw
+    database: resto_analytics
+    schema: ""
     tables:
       - name: restaurants
+        identifier: "raw___restaurants"
       - name: menu_items
+        identifier: "raw___menu_items"
       - name: orders
+        identifier: "raw___orders"

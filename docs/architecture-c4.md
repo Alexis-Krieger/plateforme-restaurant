@@ -66,11 +66,11 @@ graph TB
         opensearch[("<b>OpenSearch 2.19</b><br/><i>Docker</i><br/>Recherche textuelle")]
         scheduler["<b>Scheduler</b><br/><i>Python / APScheduler</i><br/>Purge + réindexation"]
 
-        subgraph data_pipeline ["Pipeline Data (Phase 17)"]
+        subgraph data_pipeline ["Pipeline Data (Phases 17-18)"]
             airflow["<b>Airflow</b><br/><i>Docker / LocalExecutor</i><br/>Orchestrateur DAG"]
             dlt["<b>dlt</b><br/><i>Python / dlt</i><br/>Extract-Load incrémental"]
-            dbt["<b>dbt</b><br/><i>dbt-duckdb</i><br/>Transform (SQL)"]
-            duckdb[("<b>DuckDB</b><br/><i>Fichier local</i><br/>Entrepôt analytique OLAP")]
+            dbt["<b>dbt</b><br/><i>dbt-clickhouse</i><br/>Transform (SQL)"]
+            clickhouse[("<b>ClickHouse 24.12</b><br/><i>Docker / MergeTree</i><br/>Entrepôt analytique OLAP")]
         end
     end
 
@@ -94,8 +94,9 @@ graph TB
     airflow -- "Orchestre<br/>BashOperator" --> dlt
     airflow -- "Orchestre<br/>BashOperator" --> dbt
     dlt -- "Extrait données<br/>psycopg3, port 5432" --> db
-    dlt -- "Charge raw<br/>fichier .duckdb" --> duckdb
-    dbt -- "Transform<br/>staging → marts" --> duckdb
+    dlt -- "Charge raw<br/>TCP, port 9000" --> clickhouse
+    dbt -- "Transform<br/>staging → marts" --> clickhouse
+    grafana -- "Requête SQL<br/>port 9000" --> clickhouse
 
     style client fill:#08427B,stroke:#073B6F,color:#fff
     style spa fill:#438DD5,stroke:#2E6295,color:#fff
@@ -115,7 +116,7 @@ graph TB
     style airflow fill:#438DD5,stroke:#2E6295,color:#fff
     style dlt fill:#438DD5,stroke:#2E6295,color:#fff
     style dbt fill:#438DD5,stroke:#2E6295,color:#fff
-    style duckdb fill:#438DD5,stroke:#2E6295,color:#fff
+    style clickhouse fill:#438DD5,stroke:#2E6295,color:#fff
     style data_pipeline fill:#f5f5ff,stroke:#99a,color:#333
     style plateforme fill:#eee,stroke:#aaa,color:#333
 ```
@@ -161,7 +162,7 @@ graph TB
             airflow["<b>Airflow</b><br/>Orchestration DAG"]
             dlt["<b>dlt</b><br/>Extract-Load"]
             dbt["<b>dbt</b><br/>Transform SQL"]
-            duckdb["<b>DuckDB</b><br/>OLAP"]
+            clickhouse_cible["<b>ClickHouse</b><br/>OLAP"]
         end
     end
 
@@ -180,8 +181,8 @@ graph TB
     airflow -- "Orchestre" --> dlt
     airflow -- "Orchestre" --> dbt
     dlt -- "Extrait" --> db
-    dlt -- "Charge" --> duckdb
-    dbt -- "Transform" --> duckdb
+    dlt -- "Charge" --> clickhouse_cible
+    dbt -- "Transform" --> clickhouse_cible
 
     style client fill:#08427B,stroke:#073B6F,color:#fff
     style spa fill:#438DD5,stroke:#2E6295,color:#fff
@@ -200,7 +201,7 @@ graph TB
     style airflow fill:#438DD5,stroke:#2E6295,color:#fff
     style dlt fill:#438DD5,stroke:#2E6295,color:#fff
     style dbt fill:#438DD5,stroke:#2E6295,color:#fff
-    style duckdb fill:#438DD5,stroke:#2E6295,color:#fff
+    style clickhouse_cible fill:#438DD5,stroke:#2E6295,color:#fff
 ```
 
 ---
@@ -299,14 +300,14 @@ graph TB
     style api fill:#eee,stroke:#aaa,color:#333
 ```
 
-## Niveau 3 — Component : Pipeline Data (Phase 17)
+## Niveau 3 — Component : Pipeline Data (Phases 17-18)
 
 Les composants internes du pipeline ELT analytique.
 
 ```mermaid
 graph TB
     db[("<b>PostgreSQL 18</b><br/>resto_db (OLTP)")]
-    duckdb[("<b>DuckDB</b><br/>analytics.duckdb (OLAP)")]
+    clickhouse[("<b>ClickHouse 24.12</b><br/>resto_analytics (OLAP)")]
 
     subgraph airflow_svc ["Airflow (Docker)"]
         dag["<b>resto_elt_dag.py</b><br/><i>DAG 3 étapes</i><br/>schedule @daily, retry 2x"]
@@ -331,18 +332,18 @@ graph TB
     dag -- "Étape 2 : BashOperator<br/>dbt run" --> stg_restaurants
     dag -- "Étape 3 : BashOperator<br/>dbt test" --> schema_yml
     elt_script -- "Extrait<br/>psycopg3, port 5432" --> db
-    elt_script -- "Charge schema raw<br/>chargement incrémental" --> duckdb
+    elt_script -- "Charge schema raw<br/>chargement incrémental" --> clickhouse
     stg_restaurants -- "Lit raw.restaurants" --> sources_yml
     stg_menu_items -- "Lit raw.menu_items" --> sources_yml
     stg_orders -- "Lit raw.orders" --> sources_yml
-    sources_yml -- "Pointe vers<br/>schema raw" --> duckdb
+    sources_yml -- "Pointe vers<br/>schema raw" --> clickhouse
     mart_revenue -- "ref(stg_restaurants)<br/>ref(stg_orders)" --> stg_restaurants
     mart_revenue -- "ref(stg_orders)" --> stg_orders
     mart_orders -- "ref(stg_orders)" --> stg_orders
     mart_items -- "ref(stg_menu_items)" --> stg_menu_items
 
     style db fill:#438DD5,stroke:#2E6295,color:#fff
-    style duckdb fill:#438DD5,stroke:#2E6295,color:#fff
+    style clickhouse fill:#438DD5,stroke:#2E6295,color:#fff
     style dag fill:#85BBF0,stroke:#5A9BD5,color:#000
     style elt_script fill:#85BBF0,stroke:#5A9BD5,color:#000
     style stg_restaurants fill:#85BBF0,stroke:#5A9BD5,color:#000
@@ -436,3 +437,4 @@ graph TB
 | 2026-12-19 | 15 | Haute disponibilité et résilience. Retry avec backoff (tenacity), circuit breaker (pybreaker), timeouts Redis, dégradation gracieuse (cache → None si Redis down). Concepts réplication/failover |
 | 2026-12-21 | 16 | CI/CD et DevSecOps. Pipeline GitHub Actions (lint ruff, audit pip-audit, tests pytest, build Docker, push GHCR). Migration python-jose → PyJWT (CVE). Dégradation gracieuse OpenSearch/Kafka/RabbitMQ |
 | 2026-12-26 | 17 | Data Engineering. Pipeline ELT : dlt (extract-load incrémental PostgreSQL → DuckDB), dbt (staging views + marts tables), Airflow (orchestration DAG 3 étapes, Docker Compose). Nouveau diagramme Component Pipeline Data |
+| 2026-12-27 | 18 | Data Warehouse. DuckDB remplacé par ClickHouse (MergeTree, stockage colonne). dbt-clickhouse, marts en table MergeTree avec ORDER BY. Dashboard Grafana (3 panels : barres CA, time series, KPIs). Alerting métier (CA quotidien). Datasource ClickHouse dans Grafana |
