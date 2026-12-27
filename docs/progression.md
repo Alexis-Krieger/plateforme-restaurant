@@ -22,7 +22,7 @@ Suivi de ma progression à travers les 20 phases de construction de la plateform
 | 16 | CI/CD et DevSecOps | ✅ **Terminée** |
 | 17 | Data Engineering (dlt + dbt + DuckDB + Airflow) | ✅ **Terminée** |
 | 18 | Data Warehouse & Dashboard (ClickHouse + Grafana) | ✅ **Terminée** |
-| 19 | Infrastructure as Code (Terraform) | 🔲 **À faire** |
+| 19 | Infrastructure as Code (Terraform) | ✅ **Terminée** |
 | 20 | Déploiement Cloud (AWS ECS) | 🔲 **À faire** |
 
 Détail de chaque phase dans le dossier [phases/](phases/).

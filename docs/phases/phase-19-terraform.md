@@ -32,16 +32,19 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 
 **Objectif** : Installer les outils et configurer l'accès AWS.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
-**Ce qu'on fait** :
-- Installer Terraform CLI, vérifier `terraform --version`
-- Installer AWS CLI, vérifier `aws --version`
-- Créer un compte AWS Free Tier
-- `aws configure` : Access Key, Secret Key, région (`eu-west-3` Paris)
-- Créer un utilisateur IAM dédié (pas le root) avec les permissions nécessaires
+**Ce qu'on a fait** :
+- Terraform CLI v1.17.3 installé (`C:\tools\terraform\`)
+- AWS CLI v2.44.8 installé (MSI)
+- Compte AWS Free Tier créé ($100 crédits, 183 jours)
+- Utilisateur IAM `terraform-admin` avec `AdministratorAccess`
+- `aws configure` : Access Key, Secret Key, région `eu-north-1` (Stockholm), format JSON
+- Vérifié avec `aws sts get-caller-identity`
 
 **Sécurité** : ne jamais utiliser le compte root AWS pour les opérations. Utilisateur IAM dédié avec moindre privilège.
+
+**Région** : `eu-north-1` (Stockholm) au lieu de `eu-west-3` (Paris) — restriction du nouveau système de projets AWS.
 
 ---
 
@@ -49,13 +52,13 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 
 **Objectif** : Configurer Terraform pour AWS avec un state distant.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
-**Ce qu'on fait** :
-- `main.tf` : déclarer le provider AWS, la région
-- Créer un bucket S3 pour le state Terraform (manuellement, une seule fois)
-- Configurer le backend S3 + DynamoDB pour le verrouillage du state
-- `terraform init`
+**Ce qu'on a fait** :
+- `infra/versions.tf` : version Terraform >= 1.5, provider AWS ~> 5.0
+- `infra/main.tf` : provider AWS, région `eu-north-1`
+- `terraform init` : plugin AWS v5.100.0 installé
+- State local (pas de backend S3 — suffisant pour apprendre)
 
 **Concept clé** : le state est le fichier où Terraform sait ce qui existe déjà. Sans state distant, impossible de travailler en équipe.
 
@@ -65,15 +68,14 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 
 **Objectif** : Créer un réseau isolé sur AWS.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
-**Ce qu'on fait** :
-- `network.tf` : VPC avec CIDR `10.0.0.0/16`
-- 2 sous-réseaux publics (pour le load balancer) dans 2 AZ
-- 2 sous-réseaux privés (pour l'API, la base, le cache) dans 2 AZ
+**Ce qu'on a fait** :
+- `infra/network.tf` : VPC `10.0.0.0/16`, 2 sous-réseaux publics (10.0.0.0/24, 10.0.1.0/24), 2 privés (10.0.10.0/24, 10.0.11.0/24)
 - Internet Gateway + route table pour les sous-réseaux publics
-- NAT Gateway pour que les sous-réseaux privés accèdent à internet (pull d'images)
-- `terraform plan` → `terraform apply`
+- 2 AZ : `eu-north-1a` et `eu-north-1b`
+- `terraform plan` : 9 ressources à créer
+- Pas de NAT Gateway (économie — pas nécessaire pour l'apprentissage)
 
 **Analogie intégration** : le VPC est comme un réseau privé d'entreprise. Les sous-réseaux publics sont la DMZ (exposée), les privés sont le LAN (protégé).
 
@@ -83,15 +85,15 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 
 **Objectif** : Définir les règles de firewall.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
-**Ce qu'on fait** :
-- `security.tf` : security groups pour chaque composant
-- ALB : port 443 (HTTPS) ouvert au public
-- API (ECS) : port 8000 uniquement depuis l'ALB
-- PostgreSQL (RDS) : port 5432 uniquement depuis l'API
-- Redis (ElastiCache) : port 6379 uniquement depuis l'API
-- Principe : chaque service n'accepte que le trafic de son appelant direct
+**Ce qu'on a fait** :
+- `infra/security.tf` : 4 security groups (ALB, API, DB, Cache)
+- ALB : ports 80/443 ouverts au public (ingress `0.0.0.0/0`)
+- API : port 8000 uniquement depuis le SG du ALB
+- PostgreSQL : port 5432 uniquement depuis le SG de l'API
+- Redis : port 6379 uniquement depuis le SG de l'API
+- Egress : tout autorisé en sortie (standard)
 
 **Analogie intégration** : c'est un contrat d'interface réseau — qui peut appeler qui, sur quel port. Comme des ACL dans un ESB.
 
@@ -101,14 +103,14 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 
 **Objectif** : Créer une instance PostgreSQL managée.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
-**Ce qu'on fait** :
-- `database.tf` : instance RDS PostgreSQL
-- Instance `db.t3.micro` (free tier)
-- Sous-réseau privé, security group, backup automatique
-- Mot de passe stocké dans AWS Secrets Manager (pas en clair dans le `.tf`)
-- `terraform apply`, vérifier la connexion avec `psql`
+**Ce qu'on a fait** :
+- `infra/database.tf` : subnet group (privé) + instance RDS PostgreSQL 16.4 `db.t3.micro`
+- `infra/variables.tf` : variable `db_password` (sensitive)
+- `infra/terraform.tfvars` : valeur du mot de passe (hors Git)
+- Utilisateur `resto_app`, base `resto_db`, pas d'accès public
+- Security group : seule l'API peut accéder au port 5432
 
 ---
 
@@ -116,12 +118,12 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 
 **Objectif** : Créer un cluster Redis managé.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
-**Ce qu'on fait** :
-- `cache.tf` : cluster ElastiCache Redis
-- Instance `cache.t3.micro` (free tier)
-- Sous-réseau privé, security group
+**Ce qu'on a fait** :
+- `infra/cache.tf` : subnet group (privé) + cluster ElastiCache Redis `cache.t3.micro`
+- 1 nœud, port 6379
+- Security group : seule l'API peut accéder au port 6379
 
 ---
 
@@ -129,11 +131,12 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 
 **Objectif** : Créer un registre privé pour les images Docker.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
-**Ce qu'on fait** :
-- `ecr.tf` : repository ECR `resto-api`
-- Politique de cycle de vie : garder les 10 dernières images, supprimer les plus anciennes
+**Ce qu'on a fait** :
+- `infra/ecr.tf` : repository ECR `resto-api`, tags mutables, force_delete
+- Scan de vulnérabilités automatique à chaque push
+- Lifecycle policy : garde les 10 dernières images, supprime le reste
 
 ---
 
@@ -141,12 +144,12 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 
 **Objectif** : Paramétrer l'infrastructure et exposer les informations utiles.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
-**Ce qu'on fait** :
-- `variables.tf` : région, taille d'instance, nom du projet, environnement
-- `outputs.tf` : URL de la base RDS, endpoint Redis, URL du repository ECR
-- `terraform.tfvars` pour les valeurs (ajouté au `.gitignore`)
+**Ce qu'on a fait** :
+- `infra/variables.tf` : variable `db_password` (sensitive)
+- `infra/outputs.tf` : vpc_id, rds_endpoint, redis_endpoint, ecr_repository_url
+- `infra/terraform.tfvars` : valeur du mot de passe (ajouté au `.gitignore`)
 
 ---
 
@@ -154,14 +157,14 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 
 **Objectif** : Gérer les secrets sans les écrire en clair.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
-**Ce qu'on fait** :
-- `secrets.tf` : AWS Secrets Manager pour le mot de passe RDS
-- Référencer le secret dans la config RDS
-- Vérifier que le `.tf` ne contient aucun mot de passe en clair
+**Ce qu'on a fait** :
+- `infra/secrets.tf` : secret `resto/db-password` dans AWS Secrets Manager
+- `recovery_window_in_days = 0` pour suppression immédiate au destroy
+- Vérifié : le mot de passe n'apparaît pas en clair dans `terraform plan` (marqué `sensitive`)
 
-**Sécurité** : le test qui échoue — vérifier que `terraform plan` ne montre pas le mot de passe en clair dans le diff.
+**Sécurité** : le test qui échoue — `grep "resto_dev_2026"` sur `terraform plan` ne trouve rien ✅
 
 ---
 
@@ -169,14 +172,14 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 
 **Objectif** : Maîtriser le cycle de vie Terraform.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
-**Ce qu'on fait** :
-- `terraform plan` : voir ce qui va être créé (dry run)
-- `terraform apply` : créer l'infrastructure
-- Vérifier dans la console AWS que tout existe
-- `terraform destroy` : tout supprimer — **essentiel pour le free tier**
-- Vérifier dans la console que tout est bien supprimé (pas de frais résiduels)
+**Ce qu'on a fait** :
+- `terraform plan` : 19 → 21 ressources (après ajout secrets)
+- `terraform apply` : 21 ressources créées sur AWS (eu-north-1)
+- Vérifié dans la console AWS : VPC, RDS, ElastiCache, ECR tous visibles
+- Fix : PostgreSQL 16.4 → 16.16 (version 16.4 indisponible dans eu-north-1)
+- `terraform destroy` : 21 ressources supprimées, state vide, 0 coût résiduel
 
 ---
 
@@ -184,13 +187,15 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 
 **Objectif** : Refactorer en modules réutilisables.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
-**Ce qu'on fait** :
-- `modules/vpc/` : réseau isolé, réutilisable
-- `modules/database/` : instance RDS paramétrable
-- `modules/cache/` : cluster Redis paramétrable
-- Appeler les modules depuis `main.tf` avec des variables
+**Ce qu'on a fait** :
+- `modules/vpc/` : réseau (VPC, subnets, IGW, route table) paramétrable
+- `modules/database/` : RDS PostgreSQL paramétrable
+- `modules/cache/` : ElastiCache Redis paramétrable
+- `main.tf` réécrit pour appeler les modules avec câblage des paramètres
+- `terraform state mv` pour migrer les ressources existantes sans les recréer
+- `terraform plan` → "No changes" (migration parfaite)
 
 **Analogie intégration** : les modules sont comme des sous-flux packagés dans un ESB — composants réutilisables avec des paramètres d'entrée et des sorties.
 
@@ -208,6 +213,28 @@ Fichiers .tf (Git) ──terraform plan──▶ Dry run ──terraform apply�
 | **Moindre privilège** | Security groups = qui peut parler à qui |
 | **Destroy** | Nettoyage complet — essentiel pour le free tier |
 | **Secrets** | Jamais en clair dans le code — Secrets Manager |
+
+## Fichiers créés
+
+| Fichier | Rôle |
+|---|---|
+| `infra/versions.tf` | Versions Terraform et provider AWS |
+| `infra/main.tf` | Provider + appel des 3 modules |
+| `infra/variables.tf` | Variable `db_password` (sensitive) |
+| `infra/terraform.tfvars` | Valeur du mot de passe (hors Git) |
+| `infra/security.tf` | 4 security groups (ALB, API, DB, Cache) |
+| `infra/ecr.tf` | Repository ECR + lifecycle policy |
+| `infra/secrets.tf` | AWS Secrets Manager |
+| `infra/outputs.tf` | Endpoints (RDS, Redis, ECR, VPC) |
+| `infra/modules/vpc/main.tf` | VPC, subnets, IGW, route table |
+| `infra/modules/vpc/variables.tf` | Paramètres : project_name, vpc_cidr |
+| `infra/modules/vpc/outputs.tf` | vpc_id, subnet IDs |
+| `infra/modules/database/main.tf` | RDS PostgreSQL, subnet group |
+| `infra/modules/database/variables.tf` | Paramètres : project_name, subnet_ids, sg, password |
+| `infra/modules/database/outputs.tf` | endpoint RDS |
+| `infra/modules/cache/main.tf` | ElastiCache Redis, subnet group |
+| `infra/modules/cache/variables.tf` | Paramètres : project_name, subnet_ids, sg |
+| `infra/modules/cache/outputs.tf` | endpoint Redis |
 
 ## Prérequis
 

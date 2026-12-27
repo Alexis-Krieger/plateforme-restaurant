@@ -16,3 +16,9 @@ Desktop.ini
 
 # Certificats TLS (clé privée)
 certs/
+
+# Terraform
+infra/.terraform/
+infra/terraform.tfstate*
+infra/terraform.tfvars
+infra/.terraform.lock.hcl
