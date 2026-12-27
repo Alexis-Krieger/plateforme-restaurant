@@ -25,11 +25,18 @@ Client (navigateur)
         ├── Grafana            ← dashboard observabilité + analytics
         ├── OpenBao            ← gestion des secrets
         │
-        └── Pipeline Data
-              ├── Airflow        ← orchestration DAG
-              ├── dlt            ← extract-load incrémental
-              ├── dbt            ← transform SQL (staging → marts)
-              └── ClickHouse     ← data warehouse colonne (OLAP)
+        ├── Pipeline Data
+        │     ├── Airflow        ← orchestration DAG
+        │     ├── dlt            ← extract-load incrémental
+        │     ├── dbt            ← transform SQL (staging → marts)
+        │     └── ClickHouse     ← data warehouse colonne (OLAP)
+        │
+        └── Infrastructure AWS (Terraform)
+              ├── VPC            ← réseau isolé (2 AZ, 4 subnets)
+              ├── RDS            ← PostgreSQL managé
+              ├── ElastiCache    ← Redis managé
+              ├── ECR            ← registry Docker privé
+              └── Secrets Manager ← credentials chiffrés
 ```
 
 ## Stack technique
@@ -51,6 +58,7 @@ Client (navigateur)
 | **Réseau** | Nginx reverse proxy, TLS (mkcert), rate limiting |
 | **CI/CD** | GitHub Actions, GHCR |
 | **Data Engineering** | dlt, dbt, Airflow, ClickHouse, DuckDB |
+| **IaC** | Terraform, AWS (VPC, RDS, ElastiCache, ECR, Secrets Manager) |
 | **Qualité** | pytest, ruff, pip-audit |
 
 ## Les 20 phases
@@ -75,7 +83,7 @@ Client (navigateur)
 | 16 | **CI/CD** | GitHub Actions, lint, audit CVE, build Docker, GHCR |
 | 17 | **Data Engineering** | dlt (extract-load), dbt (transform), DuckDB, Airflow |
 | 18 | **Data Warehouse** | ClickHouse (colonne), Grafana dashboards, alerting métier |
-| 19 | **Terraform** | Infrastructure as Code (à venir) |
+| 19 | **Terraform** | IaC, AWS VPC, RDS, ElastiCache, ECR, modules Terraform |
 | 20 | **Cloud AWS** | Déploiement ECS (à venir) |
 
 ## Lancer en local

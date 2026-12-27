@@ -25,6 +25,8 @@ plateforme-restaurant/
 │   └── src/
 ├── airflow/           ← Orchestration Airflow (DAG, Docker)
 │   └── dags/
+├── infra/             ← Infrastructure as Code (Terraform / AWS)
+│   └── modules/       ← Modules réutilisables (vpc, database, cache)
 ├── docs/
 │   ├── progression.md        ← suivi global des 20 phases
 │   ├── architecture-c4.md    ← diagrammes C4 (Context, Container, Component)
@@ -40,6 +42,7 @@ plateforme-restaurant/
 - **Base de test** : `resto_db_test`
 - **Gestionnaire de projet Python** : `uv`
 - **Gestionnaire de paquets frontend** : `npm`
+- **Infrastructure** : Terraform ≥ 1.5, AWS (eu-north-1)
 
 ## Commandes courantes
 
@@ -55,6 +58,12 @@ cd frontend && npm run dev              # Lancer le dev server (port 5173)
 cd backend && uv run alembic revision --autogenerate -m "description"
 cd backend && uv run alembic upgrade head
 cd backend && uv run alembic downgrade -1
+
+# Infrastructure
+cd infra && terraform init              # Initialiser les providers
+cd infra && terraform plan              # Prévisualiser les changements
+cd infra && terraform apply             # Appliquer l'infrastructure
+cd infra && terraform destroy           # Détruire toutes les ressources
 ```
 
 ## Conventions
@@ -75,5 +84,6 @@ Consulter `docs/phases/phase-XX-*.md` pour le détail de chaque phase.
 
 - Utilisateur dédié `resto_app` (moindre privilège) — jamais `postgres` dans l'application
 - Le mot de passe `resto_dev_2026` est un mot de passe de dev local uniquement
-- Les secrets sont gérés par OpenBao (Phase 13)
+- Les secrets sont gérés par OpenBao (Phase 13) et AWS Secrets Manager (Phase 19)
 - Ne jamais committer de vrais secrets
+- `infra/terraform.tfvars` contient le mot de passe DB — exclu du dépôt via `.gitignore`

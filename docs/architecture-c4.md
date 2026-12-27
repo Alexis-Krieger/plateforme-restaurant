@@ -19,6 +19,10 @@ graph TB
         data_platform["<b>Plateforme Data</b><br/><i>Pipeline ELT, entrepôt analytique<br/>orchestré par Airflow</i>"]
     end
 
+    subgraph cloud_ext [" "]
+        aws["<b>AWS Cloud</b><br/><i>Infrastructure provisionnée<br/>par Terraform (IaC)</i>"]
+    end
+
     client(["<b>Client</b><br/><i>Consulte les restaurants<br/>passe des commandes</i>"])
     restaurateur(["<b>Restaurateur</b><br/><i>Gère son menu<br/>traite les commandes</i>"])
     plateforme["<b>Plateforme Restaurant</b><br/><i>Consulter des restaurants<br/>passer et suivre des commandes</i>"]
@@ -28,21 +32,24 @@ graph TB
     plateforme -- "Publie commandes<br/>RabbitMQ (AMQP)" --> workers
     plateforme -- "Publie événements<br/>Kafka" --> workers
     plateforme -- "Données source<br/>PostgreSQL" --> data_platform
+    plateforme -- "Déployée sur<br/>VPC, RDS, ElastiCache" --> aws
 
     style plateforme fill:#438DD5,stroke:#2E6295,color:#fff
     style client fill:#08427B,stroke:#073B6F,color:#fff
     style restaurateur fill:#08427B,stroke:#073B6F,color:#fff
     style workers fill:#438DD5,stroke:#2E6295,color:#fff
     style data_platform fill:#438DD5,stroke:#2E6295,color:#fff
+    style aws fill:#FF9900,stroke:#CC7A00,color:#fff
     style ext fill:none,stroke:none
     style data_ext fill:none,stroke:none
+    style cloud_ext fill:none,stroke:none
 ```
 
 > Bleu foncé = acteurs, bleu = système interne.
 
 ---
 
-## Niveau 2 — Container (état actuel : Phases 1-17)
+## Niveau 2 — Container (état actuel : Phases 1-19)
 
 Les briques techniques déployées et leurs communications.
 
@@ -72,6 +79,15 @@ graph TB
             dbt["<b>dbt</b><br/><i>dbt-clickhouse</i><br/>Transform (SQL)"]
             clickhouse[("<b>ClickHouse 24.12</b><br/><i>Docker / MergeTree</i><br/>Entrepôt analytique OLAP")]
         end
+
+        subgraph aws_infra ["Infrastructure AWS (Phase 19 — Terraform)"]
+            vpc["<b>VPC</b><br/><i>10.0.0.0/16</i><br/>2 AZ, 4 subnets"]
+            rds[("<b>RDS PostgreSQL 16</b><br/><i>db.t3.micro</i><br/>Subnet privé")]
+            elasticache[("<b>ElastiCache Redis</b><br/><i>cache.t3.micro</i><br/>Subnet privé")]
+            ecr["<b>ECR</b><br/><i>resto-api</i><br/>Registry Docker privé"]
+            secrets["<b>Secrets Manager</b><br/><i>AWS</i><br/>Credentials chiffrés"]
+            sg["<b>Security Groups</b><br/><i>ALB → API → DB/Cache</i><br/>Chaîne de confiance"]
+        end
     end
 
     client -- "Navigue<br/>HTTP :80 (Nginx)" --> spa
@@ -97,6 +113,11 @@ graph TB
     dlt -- "Charge raw<br/>TCP, port 9000" --> clickhouse
     dbt -- "Transform<br/>staging → marts" --> clickhouse
     grafana -- "Requête SQL<br/>port 9000" --> clickhouse
+    sg -- "Autorise trafic<br/>ports 443→8000→5432/6379" --> vpc
+    rds -- "PostgreSQL managé<br/>port 5432" --> vpc
+    elasticache -- "Redis managé<br/>port 6379" --> vpc
+    ecr -- "Stocke images Docker<br/>resto-api" --> api
+    secrets -- "Fournit credentials<br/>API AWS" --> rds
 
     style client fill:#08427B,stroke:#073B6F,color:#fff
     style spa fill:#438DD5,stroke:#2E6295,color:#fff
@@ -117,7 +138,14 @@ graph TB
     style dlt fill:#438DD5,stroke:#2E6295,color:#fff
     style dbt fill:#438DD5,stroke:#2E6295,color:#fff
     style clickhouse fill:#438DD5,stroke:#2E6295,color:#fff
+    style vpc fill:#FF9900,stroke:#CC7A00,color:#fff
+    style rds fill:#FF9900,stroke:#CC7A00,color:#fff
+    style elasticache fill:#FF9900,stroke:#CC7A00,color:#fff
+    style ecr fill:#FF9900,stroke:#CC7A00,color:#fff
+    style secrets fill:#FF9900,stroke:#CC7A00,color:#fff
+    style sg fill:#FF9900,stroke:#CC7A00,color:#fff
     style data_pipeline fill:#f5f5ff,stroke:#99a,color:#333
+    style aws_infra fill:#FFF3E0,stroke:#FF9900,color:#333
     style plateforme fill:#eee,stroke:#aaa,color:#333
 ```
 
@@ -407,6 +435,95 @@ graph TB
 
 ---
 
+## Niveau 3 — Component : Infrastructure Terraform (Phase 19)
+
+Les modules Terraform et les ressources AWS provisionnées.
+
+```mermaid
+graph TB
+    terraform["<b>Terraform CLI</b><br/><i>v1.17+ / HCL</i><br/>terraform plan / apply / destroy"]
+
+    subgraph infra ["infra/ (racine Terraform)"]
+        versions["<b>versions.tf</b><br/><i>Contraintes versions</i><br/>Terraform ≥ 1.5, AWS ~> 5.0"]
+        main_tf["<b>main.tf</b><br/><i>Provider + modules</i><br/>Orchestre les 3 modules"]
+        variables["<b>variables.tf</b><br/><i>Inputs</i><br/>db_password (sensitive)"]
+        security_tf["<b>security.tf</b><br/><i>4 Security Groups</i><br/>ALB → API → DB/Cache"]
+        ecr_tf["<b>ecr.tf</b><br/><i>ECR Repository</i><br/>resto-api, scan_on_push"]
+        secrets_tf["<b>secrets.tf</b><br/><i>Secrets Manager</i><br/>resto/db-password"]
+        outputs_tf["<b>outputs.tf</b><br/><i>Valeurs exposées</i><br/>VPC ID, endpoints, ECR URL"]
+
+        subgraph mod_vpc ["Module VPC"]
+            vpc_main["<b>main.tf</b><br/>VPC 10.0.0.0/16<br/>2 subnets publics<br/>2 subnets privés<br/>IGW + route table"]
+            vpc_vars["<b>variables.tf</b><br/>project_name, vpc_cidr"]
+            vpc_out["<b>outputs.tf</b><br/>vpc_id, subnet_ids"]
+        end
+
+        subgraph mod_db ["Module Database"]
+            db_main["<b>main.tf</b><br/>DB Subnet Group<br/>RDS PostgreSQL 16<br/>db.t3.micro"]
+            db_vars["<b>variables.tf</b><br/>project_name, subnet_ids<br/>security_group_id, db_password"]
+            db_out["<b>outputs.tf</b><br/>endpoint, port"]
+        end
+
+        subgraph mod_cache ["Module Cache"]
+            cache_main["<b>main.tf</b><br/>Subnet Group<br/>ElastiCache Redis<br/>cache.t3.micro"]
+            cache_vars["<b>variables.tf</b><br/>project_name, subnet_ids<br/>security_group_id"]
+            cache_out["<b>outputs.tf</b><br/>endpoint, port"]
+        end
+    end
+
+    subgraph aws ["AWS Cloud (eu-north-1)"]
+        aws_vpc["<b>VPC</b><br/>10.0.0.0/16"]
+        aws_rds[("<b>RDS PostgreSQL</b>")]
+        aws_redis[("<b>ElastiCache Redis</b>")]
+        aws_ecr["<b>ECR</b><br/>resto-api"]
+        aws_secrets["<b>Secrets Manager</b>"]
+    end
+
+    terraform -- "terraform init/plan/apply" --> main_tf
+    main_tf -- "module.vpc" --> vpc_main
+    main_tf -- "module.database" --> db_main
+    main_tf -- "module.cache" --> cache_main
+    main_tf -- "Security Groups" --> security_tf
+    main_tf -- "ECR" --> ecr_tf
+    main_tf -- "Secrets" --> secrets_tf
+    vpc_main -- "Provisionne" --> aws_vpc
+    db_main -- "Provisionne" --> aws_rds
+    cache_main -- "Provisionne" --> aws_redis
+    ecr_tf -- "Provisionne" --> aws_ecr
+    secrets_tf -- "Provisionne" --> aws_secrets
+    security_tf -- "Protège" --> aws_vpc
+
+    style terraform fill:#08427B,stroke:#073B6F,color:#fff
+    style versions fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style main_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style variables fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style security_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style ecr_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style secrets_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style outputs_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style vpc_main fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style vpc_vars fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style vpc_out fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style db_main fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style db_vars fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style db_out fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style cache_main fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style cache_vars fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style cache_out fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style aws_vpc fill:#FF9900,stroke:#CC7A00,color:#fff
+    style aws_rds fill:#FF9900,stroke:#CC7A00,color:#fff
+    style aws_redis fill:#FF9900,stroke:#CC7A00,color:#fff
+    style aws_ecr fill:#FF9900,stroke:#CC7A00,color:#fff
+    style aws_secrets fill:#FF9900,stroke:#CC7A00,color:#fff
+    style infra fill:#eee,stroke:#aaa,color:#333
+    style mod_vpc fill:#f5f5ff,stroke:#99a,color:#333
+    style mod_db fill:#f5f5ff,stroke:#99a,color:#333
+    style mod_cache fill:#f5f5ff,stroke:#99a,color:#333
+    style aws fill:#FFF3E0,stroke:#FF9900,color:#333
+```
+
+---
+
 ## Légende des couleurs
 
 | Couleur | Signification |
@@ -414,6 +531,7 @@ graph TB
 | Bleu foncé `#08427B` | Acteur / système externe |
 | Bleu `#438DD5` | Container (brique déployable) |
 | Bleu clair `#85BBF0` | Component (module interne) |
+| Orange `#FF9900` | Ressource AWS Cloud |
 | Gris `#999` | Système externe à venir |
 
 ## Historique des mises à jour
@@ -438,3 +556,4 @@ graph TB
 | 2026-12-21 | 16 | CI/CD et DevSecOps. Pipeline GitHub Actions (lint ruff, audit pip-audit, tests pytest, build Docker, push GHCR). Migration python-jose → PyJWT (CVE). Dégradation gracieuse OpenSearch/Kafka/RabbitMQ |
 | 2026-12-26 | 17 | Data Engineering. Pipeline ELT : dlt (extract-load incrémental PostgreSQL → DuckDB), dbt (staging views + marts tables), Airflow (orchestration DAG 3 étapes, Docker Compose). Nouveau diagramme Component Pipeline Data |
 | 2026-12-27 | 18 | Data Warehouse. DuckDB remplacé par ClickHouse (MergeTree, stockage colonne). dbt-clickhouse, marts en table MergeTree avec ORDER BY. Dashboard Grafana (3 panels : barres CA, time series, KPIs). Alerting métier (CA quotidien). Datasource ClickHouse dans Grafana |
+| 2026-12-27 | 19 | Infrastructure as Code. Terraform + AWS : VPC (2 AZ, 4 subnets), 4 Security Groups (chaîne ALB→API→DB/Cache), RDS PostgreSQL 16, ElastiCache Redis, ECR (registry Docker), Secrets Manager. Refactoring en 3 modules (vpc, database, cache). Nouveau diagramme Component Infrastructure Terraform. Couleur orange pour les ressources AWS |
