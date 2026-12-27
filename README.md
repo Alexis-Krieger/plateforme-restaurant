@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Alexis-Krieger/plateforme-restaurant/actions/workflows/ci.yml/badge.svg)](https://github.com/Alexis-Krieger/plateforme-restaurant/actions/workflows/ci.yml)
 
-Plateforme de commande de restaurants construite en **16 phases progressives**, de l'API REST jusqu'au pipeline CI/CD.
+Plateforme de commande de restaurants construite en **20 phases progressives**, de l'API REST jusqu'au déploiement cloud.
 
 Projet de formation DevSecOps — chaque phase ajoute un composant d'infrastructure réel, intégré au précédent.
 
@@ -22,8 +22,14 @@ Client (navigateur)
         ├── Kafka 4.0          ← bus d'événements
         ├── S3Mock             ← stockage objet (photos)
         ├── Prometheus         ← métriques
-        ├── Grafana            ← dashboard observabilité
-        └── OpenBao            ← gestion des secrets
+        ├── Grafana            ← dashboard observabilité + analytics
+        ├── OpenBao            ← gestion des secrets
+        │
+        └── Pipeline Data
+              ├── Airflow        ← orchestration DAG
+              ├── dlt            ← extract-load incrémental
+              ├── dbt            ← transform SQL (staging → marts)
+              └── ClickHouse     ← data warehouse colonne (OLAP)
 ```
 
 ## Stack technique
@@ -44,9 +50,10 @@ Client (navigateur)
 | **Orchestration** | Kubernetes (minikube) |
 | **Réseau** | Nginx reverse proxy, TLS (mkcert), rate limiting |
 | **CI/CD** | GitHub Actions, GHCR |
+| **Data Engineering** | dlt, dbt, Airflow, ClickHouse, DuckDB |
 | **Qualité** | pytest, ruff, pip-audit |
 
-## Les 16 phases
+## Les 20 phases
 
 | # | Phase | Concepts clés |
 |---|-------|--------------|
@@ -66,6 +73,10 @@ Client (navigateur)
 | 14 | **Observabilité** | Logs JSON, Prometheus, Grafana, health checks |
 | 15 | **Résilience** | Retry (tenacity), circuit breaker (pybreaker), timeouts |
 | 16 | **CI/CD** | GitHub Actions, lint, audit CVE, build Docker, GHCR |
+| 17 | **Data Engineering** | dlt (extract-load), dbt (transform), DuckDB, Airflow |
+| 18 | **Data Warehouse** | ClickHouse (colonne), Grafana dashboards, alerting métier |
+| 19 | **Terraform** | Infrastructure as Code (à venir) |
+| 20 | **Cloud AWS** | Déploiement ECS (à venir) |
 
 ## Lancer en local
 
@@ -114,7 +125,7 @@ Lint (ruff) → Audit sécurité (pip-audit) → Tests (pytest) → Build Docker
 
 ## Documentation
 
-- [`docs/progression.md`](docs/progression.md) — suivi des 16 phases
+- [`docs/progression.md`](docs/progression.md) — suivi des 20 phases
 - [`docs/architecture-c4.md`](docs/architecture-c4.md) — diagrammes C4 (Mermaid)
 - [`docs/phases/`](docs/phases/) — détail de chaque phase (objectifs, erreurs, apprentissages)
 

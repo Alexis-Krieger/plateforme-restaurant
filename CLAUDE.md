@@ -2,7 +2,7 @@
 
 ## Contexte
 
-Projet de formation : construire une plateforme de commande de restaurants en 16 phases progressives.
+Projet de formation : construire une plateforme de commande de restaurants en 20 phases progressives.
 L'objectif est pédagogique — rendre l'utilisateur autonome, pas faire le travail à sa place.
 
 ## Rôle de Claude
@@ -18,11 +18,15 @@ plateforme-restaurant/
 ├── backend/           ← API Python / FastAPI
 │   ├── src/resto_api/ ← code source
 │   ├── alembic/       ← migrations DB
+│   ├── dbt_resto/     ← transformations dbt (staging + marts)
+│   ├── scripts/       ← pipelines ELT (dlt → DuckDB/ClickHouse)
 │   └── tests/         ← tests pytest
 ├── frontend/          ← React / TypeScript / Vite
 │   └── src/
+├── airflow/           ← Orchestration Airflow (DAG, Docker)
+│   └── dags/
 ├── docs/
-│   ├── progression.md        ← suivi global des 16 phases
+│   ├── progression.md        ← suivi global des 20 phases
 │   ├── architecture-c4.md    ← diagrammes C4 (Context, Container, Component)
 │   └── phases/               ← détail de chaque phase
 └── CLAUDE.md
@@ -71,5 +75,5 @@ Consulter `docs/phases/phase-XX-*.md` pour le détail de chaque phase.
 
 - Utilisateur dédié `resto_app` (moindre privilège) — jamais `postgres` dans l'application
 - Le mot de passe `resto_dev_2026` est un mot de passe de dev local uniquement
-- En Phase 13, les secrets seront gérés par OpenBao
+- Les secrets sont gérés par OpenBao (Phase 13)
 - Ne jamais committer de vrais secrets
