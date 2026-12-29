@@ -1,0 +1,34 @@
+FROM python:3.11-slim AS builder
+
+WORKDIR /app
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+
+COPY src/ src/
+COPY alembic/ alembic/
+COPY alembic.ini .
+RUN uv sync --frozen --no-dev
+
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN groupadd -r resto && useradd -r -g resto resto
+
+COPY --from=builder /app /app
+RUN chown -R resto:resto /app
+
+USER resto
+
+EXPOSE 8000
+
+ENV UVICORN_HOST=0.0.0.0
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+
+CMD ["/app/.venv/bin/python", "-c", "from resto_api import main; main()"]

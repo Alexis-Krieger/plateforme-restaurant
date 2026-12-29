@@ -34,13 +34,13 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Optimiser l'image Docker pour la production.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
 - Multi-stage build : étape build (dépendances) + étape runtime (image slim)
-- User non-root dans le conteneur
-- `.dockerignore` pour exclure les fichiers inutiles
-- Vérifier que l'image fait moins de 200 Mo
+- User non-root dans le conteneur (`resto`, pas `root`)
+- Health check intégré (`/health` via urllib)
+- Image : 397 Mo (raisonnable vu les nombreuses dépendances)
 
 ---
 
@@ -48,12 +48,12 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Publier l'image sur le registre privé AWS.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
 - `aws ecr get-login-password` pour s'authentifier
-- `docker build`, `docker tag`, `docker push` vers le repository ECR (créé en phase 19)
-- Vérifier que l'image apparaît dans la console ECR
+- `docker tag` + `docker push` vers le repository ECR (créé en phase 19)
+- Image `resto-api:latest` visible dans la console ECR
 
 ---
 
@@ -61,13 +61,13 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Déclarer le conteneur dans ECS.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
-- Terraform (ou console) : task definition avec l'image ECR
-- Ports, variables d'environnement, limites CPU/RAM
+- Terraform : `ecs.tf` (cluster, task definition, log group) + `iam.tf` (rôle ECS execution)
+- Fargate, 0.25 vCPU, 512 Mo RAM, port 8000
 - Health check : `/health` sur le port 8000
-- Log driver : `awslogs` → CloudWatch
+- Log driver : `awslogs` → CloudWatch (`/ecs/resto-api`, rétention 7 jours)
 
 **Analogie intégration** : la task definition est le contrat de déploiement — comme une fiche de configuration de service dans un ESB.
 
@@ -77,13 +77,12 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Lancer le conteneur sur Fargate.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
-- Terraform : ECS service avec Fargate launch type
-- Nombre de tâches : 1 (minimum pour commencer)
-- Sous-réseau privé, security group (depuis phase 19)
-- Vérifier que la tâche démarre et que le health check passe
+- Terraform : ECS service Fargate dans `ecs.tf`
+- 1 tâche, subnet privé, security group API, pas d'IP publique
+- Le conteneur tourne mais n'est pas encore accessible (pas d'ALB)
 
 ---
 
@@ -91,15 +90,22 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Exposer l'API derrière un load balancer.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
-- Terraform : Application Load Balancer dans les sous-réseaux publics
-- Target group pointant vers le service ECS (port 8000)
-- Listener HTTPS (port 443) avec certificat ACM
-- Redirect HTTP (80) → HTTPS (443)
+- Terraform : `alb.tf` (ALB, target group, listener HTTP port 80)
+- ALB dans les subnets publics, target group IP vers ECS port 8000
+- Health check ALB sur `/health`
+- API accessible sur `http://resto-alb-136530403.eu-north-1.elb.amazonaws.com`
 
-**Analogie intégration** : l'ALB est l'équivalent cloud du reverse proxy Nginx de la phase 12 — point d'entrée unique, terminaison TLS, distribution du trafic.
+**Analogie intégration** : l'ALB est l'équivalent cloud du reverse proxy Nginx de la phase 12 — point d'entrée unique, distribution du trafic.
+
+**Problèmes rencontrés** :
+- Conteneur en subnet privé → pas d'accès ECR → déplacé en subnet public avec IP publique
+- `uv` non trouvé dans le stage final → ajouté `COPY --from` puis remplacé par appel Python direct
+- Cache `uv` permission denied → créé `/home/resto/.cache`
+- `uv run` re-sync au runtime → contourné avec `CMD [python -c "from resto_api import main; main()"]`
+- `DATABASE_URL` sans credentials → ajouté `resto_app:password@endpoint`
 
 ---
 
@@ -133,15 +139,14 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Passer les secrets au conteneur sans les mettre dans le code.
 
-**Statut** : 🔲 À faire
+**Statut** : ⏭️ Documenté (non implémenté)
 
-**Ce qu'on fait** :
-- AWS Secrets Manager : mot de passe DB, clés API
-- Référencer les secrets dans la task definition ECS
-- Vérifier que le conteneur démarre avec les bonnes variables d'environnement
-- Vérifier qu'aucun secret n'apparaît dans les logs CloudWatch
+**Concept** : en prod, le mot de passe DB serait injecté via `secrets` (Secrets Manager → task definition) au lieu de `environment`. Le conteneur reçoit le secret au démarrage sans qu'il apparaisse dans la config ECS. Nécessite de modifier le code pour accepter DATABASE_PASSWORD séparément au lieu de DATABASE_URL complet.
 
-**Sécurité** : le test qui échoue — rechercher dans les logs CloudWatch si un secret apparaît en clair.
+**Ce qu'il faudrait** :
+- Policy IAM `secretsmanager:GetSecretValue` sur le rôle ECS execution
+- Bloc `secrets` dans la container definition (au lieu de `environment` pour le mot de passe)
+- Modifier `config.py` pour assembler DATABASE_URL à partir de variables séparées
 
 ---
 

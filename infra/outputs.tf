@@ -17,3 +17,8 @@ output "ecr_repository_url" {
   description = "URL du repository ECR"
   value       = aws_ecr_repository.api.repository_url
 }
+
+output "alb_dns" {
+  description = "DNS public du load balancer"
+  value       = aws_lb.main.dns_name
+}
