@@ -20,7 +20,7 @@ graph TB
     end
 
     subgraph cloud_ext [" "]
-        aws["<b>AWS Cloud</b><br/><i>Infrastructure provisionnée<br/>par Terraform (IaC)</i>"]
+        aws["<b>AWS Cloud</b><br/><i>ECS Fargate, ALB, RDS, ElastiCache<br/>Terraform (IaC) + CI/CD</i>"]
     end
 
     client(["<b>Client</b><br/><i>Consulte les restaurants<br/>passe des commandes</i>"])
@@ -49,7 +49,7 @@ graph TB
 
 ---
 
-## Niveau 2 — Container (état actuel : Phases 1-19)
+## Niveau 2 — Container (état actuel : Phases 1-20)
 
 Les briques techniques déployées et leurs communications.
 
@@ -80,13 +80,16 @@ graph TB
             clickhouse[("<b>ClickHouse 24.12</b><br/><i>Docker / MergeTree</i><br/>Entrepôt analytique OLAP")]
         end
 
-        subgraph aws_infra ["Infrastructure AWS (Phase 19 — Terraform)"]
+        subgraph aws_infra ["Infrastructure AWS (Phases 19-20 — Terraform)"]
             vpc["<b>VPC</b><br/><i>10.0.0.0/16</i><br/>2 AZ, 4 subnets"]
             rds[("<b>RDS PostgreSQL 16</b><br/><i>db.t3.micro</i><br/>Subnet privé")]
             elasticache[("<b>ElastiCache Redis</b><br/><i>cache.t3.micro</i><br/>Subnet privé")]
             ecr["<b>ECR</b><br/><i>resto-api</i><br/>Registry Docker privé"]
             secrets["<b>Secrets Manager</b><br/><i>AWS</i><br/>Credentials chiffrés"]
             sg["<b>Security Groups</b><br/><i>ALB → API → DB/Cache</i><br/>Chaîne de confiance"]
+            ecs["<b>ECS Fargate</b><br/><i>0.25 vCPU, 512 Mo</i><br/>Conteneur API"]
+            alb_aws["<b>ALB</b><br/><i>Application Load Balancer</i><br/>Point d'entrée HTTP"]
+            cloudwatch["<b>CloudWatch</b><br/><i>Logs + Dashboard</i><br/>Monitoring + alertes"]
         end
     end
 
@@ -116,8 +119,13 @@ graph TB
     sg -- "Autorise trafic<br/>ports 443→8000→5432/6379" --> vpc
     rds -- "PostgreSQL managé<br/>port 5432" --> vpc
     elasticache -- "Redis managé<br/>port 6379" --> vpc
-    ecr -- "Stocke images Docker<br/>resto-api" --> api
+    ecr -- "Stocke images Docker<br/>resto-api" --> ecs
     secrets -- "Fournit credentials<br/>API AWS" --> rds
+    client -- "HTTP :80" --> alb_aws
+    alb_aws -- "Route trafic<br/>port 8000" --> ecs
+    ecs -- "Lit/écrit<br/>psycopg3" --> rds
+    ecs -- "Cache<br/>Redis" --> elasticache
+    ecs -- "Logs JSON" --> cloudwatch
 
     style client fill:#08427B,stroke:#073B6F,color:#fff
     style spa fill:#438DD5,stroke:#2E6295,color:#fff
@@ -144,6 +152,9 @@ graph TB
     style ecr fill:#FF9900,stroke:#CC7A00,color:#fff
     style secrets fill:#FF9900,stroke:#CC7A00,color:#fff
     style sg fill:#FF9900,stroke:#CC7A00,color:#fff
+    style ecs fill:#FF9900,stroke:#CC7A00,color:#fff
+    style alb_aws fill:#FF9900,stroke:#CC7A00,color:#fff
+    style cloudwatch fill:#FF9900,stroke:#CC7A00,color:#fff
     style data_pipeline fill:#f5f5ff,stroke:#99a,color:#333
     style aws_infra fill:#FFF3E0,stroke:#FF9900,color:#333
     style plateforme fill:#eee,stroke:#aaa,color:#333
@@ -557,3 +568,4 @@ graph TB
 | 2026-12-26 | 17 | Data Engineering. Pipeline ELT : dlt (extract-load incrémental PostgreSQL → DuckDB), dbt (staging views + marts tables), Airflow (orchestration DAG 3 étapes, Docker Compose). Nouveau diagramme Component Pipeline Data |
 | 2026-12-27 | 18 | Data Warehouse. DuckDB remplacé par ClickHouse (MergeTree, stockage colonne). dbt-clickhouse, marts en table MergeTree avec ORDER BY. Dashboard Grafana (3 panels : barres CA, time series, KPIs). Alerting métier (CA quotidien). Datasource ClickHouse dans Grafana |
 | 2026-12-27 | 19 | Infrastructure as Code. Terraform + AWS : VPC (2 AZ, 4 subnets), 4 Security Groups (chaîne ALB→API→DB/Cache), RDS PostgreSQL 16, ElastiCache Redis, ECR (registry Docker), Secrets Manager. Refactoring en 3 modules (vpc, database, cache). Nouveau diagramme Component Infrastructure Terraform. Couleur orange pour les ressources AWS |
+| 2026-12-30 | 20 | Déploiement Cloud. Dockerfile.prod multi-stage (user non-root), ECS Fargate (0.25 vCPU, 512 Mo), ALB (load balancer HTTP), CI/CD GitHub Actions → ECR → ECS, CloudWatch logs + dashboard + alarmes (CPU, 5xx), SNS alertes e-mail, auto-scaling Target Tracking (1-3 tâches, cible CPU 70%). Ajout ECS, ALB, CloudWatch dans Container diagram |

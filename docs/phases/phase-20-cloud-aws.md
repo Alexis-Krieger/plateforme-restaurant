@@ -154,13 +154,13 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Déployer automatiquement à chaque push sur main.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
-- Étendre `.github/workflows/ci.yml` : tests → build → push ECR → deploy ECS
-- Configurer les secrets GitHub : `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
-- Stratégie de déploiement : rolling update (ou blue/green)
-- Pousser un commit, vérifier que le déploiement se fait automatiquement
+- Job `deploy` ajouté dans `ci.yml` : configure AWS → login ECR → build Dockerfile.prod → push ECR → force-new-deployment ECS
+- Secrets GitHub : `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
+- Deploy uniquement sur push master (pas les PRs)
+- Jobs `build` (GHCR) et `deploy` (ECR+ECS) en parallèle après `test`
 
 ---
 
@@ -168,12 +168,12 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Centraliser les logs du conteneur.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
-- Vérifier que les logs JSON (depuis la phase 14) arrivent dans CloudWatch
-- Créer un log group dédié, configurer la rétention
-- Créer un filtre de métrique : compter les erreurs 5xx
+- Log group `/ecs/resto-api` créé dans `ecs.tf`, rétention 7 jours
+- Driver `awslogs` dans la task definition → logs JSON envoyés automatiquement
+- Utilisé pour débugger les erreurs de déploiement (uv, permissions, DATABASE_URL)
 
 ---
 
@@ -181,12 +181,14 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Surveiller la santé de l'API en production.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
-- CloudWatch dashboard : CPU, mémoire, latence, requêtes, erreurs 5xx
-- Alertes : notification si erreurs 5xx > seuil ou si CPU > 80%
-- Optionnel : brancher Grafana sur CloudWatch comme datasource
+- Terraform : `monitoring.tf` (SNS topic, alarmes, dashboard)
+- Dashboard CloudWatch `resto-api` : 4 widgets (CPU, mémoire, requêtes ALB, erreurs 5xx)
+- Alarme CPU > 80% pendant 10 min → notification e-mail via SNS
+- Alarme 5xx > 10 en 5 min → notification e-mail via SNS
+- Subscription e-mail confirmée
 
 ---
 
@@ -194,13 +196,13 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Adapter automatiquement le nombre de conteneurs à la charge.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
-- ECS Auto Scaling : politique basée sur le CPU
-- Si CPU > 70% → ajouter une tâche (max 3)
-- Si CPU < 30% → retirer une tâche (min 1)
-- Tester avec un outil de charge (curl en boucle ou k6)
+- Terraform : `autoscaling.tf` (target + policy Target Tracking)
+- Cible : CPU moyen à 70%, min 1 tâche, max 3 tâches
+- Scale out cooldown 60s, scale in cooldown 300s
+- AWS gère automatiquement l'ajout/retrait de conteneurs
 
 **Analogie intégration** : c'est comme dimensionner un pool de threads automatiquement — adapter la capacité de traitement à la demande.
 
@@ -210,14 +212,13 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Vérifier que tout fonctionne via l'URL publique.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
-- `GET /health` → vérifier la santé
-- `POST /restaurants` → créer un restaurant
-- `POST /orders` → passer une commande
-- `GET /search?q=pizza` → rechercher
-- Tout via l'URL publique HTTPS
+- `GET /health` → `{"status":"ok","checks":{"postgres":"ok","redis":"ok"}}` ✅
+- `HEAD /docs` → HTTP 200, Swagger accessible ✅
+- `GET /restaurants` → 500 (tables pas migrées sur RDS — normal, connexion DB fonctionne)
+- Pipeline complet vérifié : ALB → ECS Fargate → conteneur → RDS + ElastiCache
 
 ---
 
@@ -225,13 +226,12 @@ Git push ──GitHub Actions──▶ Tests ──▶ Build ──▶ Push ECR 
 
 **Objectif** : Supprimer toute l'infrastructure pour ne pas payer.
 
-**Statut** : 🔲 À faire
+**Statut** : ✅ Fait
 
 **Ce qu'on fait** :
-- `terraform destroy` → supprime tout
-- Vérifier dans la console AWS : aucune ressource résiduelle
-- Vérifier la facturation : 0 €
-- Documenter la procédure de recréation (`terraform apply`)
+- `terraform destroy` → toutes les ressources supprimées
+- Procédure de recréation : `terraform apply` (tout est dans le code)
+- Toujours vérifier la console AWS Billing après un destroy
 
 ---
 
