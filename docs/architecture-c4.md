@@ -446,7 +446,7 @@ graph TB
 
 ---
 
-## Niveau 3 — Component : Infrastructure Terraform (Phase 19)
+## Niveau 3 — Component : Infrastructure Terraform (Phases 19-20)
 
 Les modules Terraform et les ressources AWS provisionnées.
 
@@ -457,11 +457,16 @@ graph TB
     subgraph infra ["infra/ (racine Terraform)"]
         versions["<b>versions.tf</b><br/><i>Contraintes versions</i><br/>Terraform ≥ 1.5, AWS ~> 5.0"]
         main_tf["<b>main.tf</b><br/><i>Provider + modules</i><br/>Orchestre les 3 modules"]
-        variables["<b>variables.tf</b><br/><i>Inputs</i><br/>db_password (sensitive)"]
+        variables["<b>variables.tf</b><br/><i>Inputs</i><br/>db_password, alert_email"]
         security_tf["<b>security.tf</b><br/><i>4 Security Groups</i><br/>ALB → API → DB/Cache"]
         ecr_tf["<b>ecr.tf</b><br/><i>ECR Repository</i><br/>resto-api, scan_on_push"]
         secrets_tf["<b>secrets.tf</b><br/><i>Secrets Manager</i><br/>resto/db-password"]
-        outputs_tf["<b>outputs.tf</b><br/><i>Valeurs exposées</i><br/>VPC ID, endpoints, ECR URL"]
+        outputs_tf["<b>outputs.tf</b><br/><i>Valeurs exposées</i><br/>VPC ID, endpoints, ALB DNS"]
+        ecs_tf["<b>ecs.tf</b><br/><i>ECS Cluster + Service</i><br/>Fargate, task definition, logs"]
+        alb_tf["<b>alb.tf</b><br/><i>Load Balancer</i><br/>ALB, target group, listener"]
+        iam_tf["<b>iam.tf</b><br/><i>IAM Role</i><br/>ECS execution (ECR + logs)"]
+        monitoring_tf["<b>monitoring.tf</b><br/><i>Monitoring</i><br/>Dashboard, alarmes, SNS"]
+        autoscaling_tf["<b>autoscaling.tf</b><br/><i>Auto-scaling</i><br/>Target Tracking CPU 70%"]
 
         subgraph mod_vpc ["Module VPC"]
             vpc_main["<b>main.tf</b><br/>VPC 10.0.0.0/16<br/>2 subnets publics<br/>2 subnets privés<br/>IGW + route table"]
@@ -488,6 +493,10 @@ graph TB
         aws_redis[("<b>ElastiCache Redis</b>")]
         aws_ecr["<b>ECR</b><br/>resto-api"]
         aws_secrets["<b>Secrets Manager</b>"]
+        aws_ecs["<b>ECS Fargate</b><br/>0.25 vCPU, 512 Mo"]
+        aws_alb["<b>ALB</b><br/>HTTP :80"]
+        aws_cw["<b>CloudWatch</b><br/>Logs + Dashboard + Alarmes"]
+        aws_sns["<b>SNS</b><br/>Alertes e-mail"]
     end
 
     terraform -- "terraform init/plan/apply" --> main_tf
@@ -497,12 +506,24 @@ graph TB
     main_tf -- "Security Groups" --> security_tf
     main_tf -- "ECR" --> ecr_tf
     main_tf -- "Secrets" --> secrets_tf
+    ecs_tf -- "ECS Cluster + Service" --> main_tf
+    alb_tf -- "Load Balancer" --> main_tf
+    iam_tf -- "Rôle execution" --> main_tf
+    monitoring_tf -- "Dashboard + Alarmes" --> main_tf
+    autoscaling_tf -- "Auto-scaling" --> main_tf
     vpc_main -- "Provisionne" --> aws_vpc
     db_main -- "Provisionne" --> aws_rds
     cache_main -- "Provisionne" --> aws_redis
     ecr_tf -- "Provisionne" --> aws_ecr
     secrets_tf -- "Provisionne" --> aws_secrets
+    ecs_tf -- "Provisionne" --> aws_ecs
+    alb_tf -- "Provisionne" --> aws_alb
+    monitoring_tf -- "Provisionne" --> aws_cw
+    monitoring_tf -- "Provisionne" --> aws_sns
     security_tf -- "Protège" --> aws_vpc
+    aws_alb -- "Route trafic" --> aws_ecs
+    aws_ecs -- "Logs JSON" --> aws_cw
+    aws_cw -- "Alarmes" --> aws_sns
 
     style terraform fill:#08427B,stroke:#073B6F,color:#fff
     style versions fill:#85BBF0,stroke:#5A9BD5,color:#000
@@ -512,6 +533,11 @@ graph TB
     style ecr_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
     style secrets_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
     style outputs_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style ecs_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style alb_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style iam_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style monitoring_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
+    style autoscaling_tf fill:#85BBF0,stroke:#5A9BD5,color:#000
     style vpc_main fill:#85BBF0,stroke:#5A9BD5,color:#000
     style vpc_vars fill:#85BBF0,stroke:#5A9BD5,color:#000
     style vpc_out fill:#85BBF0,stroke:#5A9BD5,color:#000
@@ -526,6 +552,10 @@ graph TB
     style aws_redis fill:#FF9900,stroke:#CC7A00,color:#fff
     style aws_ecr fill:#FF9900,stroke:#CC7A00,color:#fff
     style aws_secrets fill:#FF9900,stroke:#CC7A00,color:#fff
+    style aws_ecs fill:#FF9900,stroke:#CC7A00,color:#fff
+    style aws_alb fill:#FF9900,stroke:#CC7A00,color:#fff
+    style aws_cw fill:#FF9900,stroke:#CC7A00,color:#fff
+    style aws_sns fill:#FF9900,stroke:#CC7A00,color:#fff
     style infra fill:#eee,stroke:#aaa,color:#333
     style mod_vpc fill:#f5f5ff,stroke:#99a,color:#333
     style mod_db fill:#f5f5ff,stroke:#99a,color:#333
