@@ -1,65 +1,72 @@
 # Plateforme Restaurant
 
-[![CI](https://github.com/Alexis-Krieger/plateforme-restaurant/actions/workflows/ci.yml/badge.svg)](https://github.com/Alexis-Krieger/plateforme-restaurant/actions/workflows/ci.yml)
+[![CI/CD](https://github.com/Alexis-Krieger/plateforme-restaurant/actions/workflows/ci.yml/badge.svg)](https://github.com/Alexis-Krieger/plateforme-restaurant/actions/workflows/ci.yml)
 
-Plateforme de commande de restaurants construite en **20 phases progressives**, de l'API REST jusqu'au déploiement cloud.
+Plateforme de commande de restaurants **distribuée**, construite de zéro en **20 phases progressives** — de l'API REST jusqu'au déploiement cloud AWS avec CI/CD automatisé.
 
-Projet de formation DevSecOps — chaque phase ajoute un composant d'infrastructure réel, intégré au précédent.
+> Projet de formation DevSecOps. Chaque phase ajoute un composant d'infrastructure réel (cache, messagerie, secrets, monitoring…) intégré au précédent, avec les patterns de production : retry, circuit breaker, dégradation gracieuse, logs structurés, auto-scaling.
+
+## Compétences démontrées
+
+| Domaine | Technologies | Concepts |
+|---------|-------------|----------|
+| **Backend** | Python, FastAPI, SQLAlchemy, Alembic | API REST, ORM, migrations, validation Pydantic |
+| **Frontend** | React, TypeScript, Vite | SPA, routage, connecteur API, auth OIDC |
+| **Base de données** | PostgreSQL 18 | Modélisation, moindre privilège, requêtes SQL |
+| **Cache** | Redis 7.4 | Cache-aside, invalidation, TTL, retry + circuit breaker |
+| **Auth & Sécurité** | Keycloak 26, OAuth2, JWT, OpenBao | RBAC, OIDC, injection de secrets, moindre privilège |
+| **Messagerie** | RabbitMQ 4, Kafka 4.0 | Publish/subscribe, consumer groups, événements |
+| **Recherche** | OpenSearch 2.19 | Full-text, fuzzy matching, scoring |
+| **Conteneurisation** | Docker, Docker Compose | Multi-stage build, user non-root, health checks |
+| **Orchestration** | Kubernetes (minikube) | Deployments, StatefulSet, Services, Ingress, scaling |
+| **Réseau** | Nginx, TLS, DNS | Reverse proxy, security headers, rate limiting |
+| **Observabilité** | Prometheus, Grafana, CloudWatch | Métriques, logs JSON, dashboards, alertes |
+| **Résilience** | tenacity, pybreaker | Retry backoff, circuit breaker, timeouts, fallback |
+| **CI/CD** | GitHub Actions, GHCR, ECR | Lint, audit CVE, tests, build Docker, déploiement auto |
+| **Data Engineering** | dlt, dbt, Airflow, ClickHouse | Pipeline ELT, transform SQL, orchestration DAG |
+| **IaC & Cloud** | Terraform, AWS (ECS, ALB, RDS, VPC…) | Modules, state, auto-scaling, monitoring cloud |
 
 ## Architecture
 
 ```
-Client (navigateur)
-  │
-  ├── Frontend React / TypeScript (Nginx)
-  │
-  └── API REST (FastAPI / Python)
-        ├── PostgreSQL 18      ← source de vérité
-        ├── Redis 7.4          ← cache (retry + circuit breaker)
-        ├── Keycloak 26        ← authentification OAuth2 / JWT
-        ├── OpenSearch 2.19    ← recherche full-text
-        ├── RabbitMQ 4         ← messagerie asynchrone
-        ├── Kafka 4.0          ← bus d'événements
-        ├── S3Mock             ← stockage objet (photos)
-        ├── Prometheus         ← métriques
-        ├── Grafana            ← dashboard observabilité + analytics
-        ├── OpenBao            ← gestion des secrets
-        │
-        ├── Pipeline Data
-        │     ├── Airflow        ← orchestration DAG
-        │     ├── dlt            ← extract-load incrémental
-        │     ├── dbt            ← transform SQL (staging → marts)
-        │     └── ClickHouse     ← data warehouse colonne (OLAP)
-        │
-        └── Infrastructure AWS (Terraform)
-              ├── VPC            ← réseau isolé (2 AZ, 4 subnets)
-              ├── RDS            ← PostgreSQL managé
-              ├── ElastiCache    ← Redis managé
-              ├── ECR            ← registry Docker privé
-              └── Secrets Manager ← credentials chiffrés
+                        Internet
+                           │
+                    ┌──────▼──────┐
+                    │     ALB     │  ← Load Balancer (HTTP)
+                    └──────┬──────┘
+                           │
+              ┌────────────▼────────────┐
+              │    ECS Fargate (AWS)    │  ← Conteneur managé, auto-scaling 1-3
+              │                         │
+              │   API REST (FastAPI)    │
+              └──┬────┬────┬────┬──────┘
+                 │    │    │    │
+    ┌────────────┘    │    │    └────────────┐
+    ▼                 ▼    ▼                 ▼
+┌───────┐      ┌──────┐  ┌─────┐      ┌──────────┐
+│  RDS  │      │Redis │  │ ECR │      │CloudWatch│
+│PostgreSQL│   │Cache │  │Image│      │Logs/Alarm│
+└───────┘      └──────┘  └─────┘      └──────────┘
+
+── Local (Docker Compose) ──────────────────────────
+
+Frontend React ──► API REST (FastAPI)
+                      ├── PostgreSQL    ← source de vérité
+                      ├── Redis         ← cache (retry + circuit breaker)
+                      ├── Keycloak      ← auth OAuth2 / JWT
+                      ├── OpenSearch    ← recherche full-text
+                      ├── RabbitMQ      ← tâches asynchrones
+                      ├── Kafka         ← bus d'événements
+                      ├── S3Mock        ← stockage photos
+                      ├── Prometheus    ← métriques
+                      ├── Grafana       ← dashboards
+                      └── OpenBao       ← secrets
+
+── Pipeline Data ───────────────────────────────────
+
+Airflow (DAG) → dlt (Extract-Load) → ClickHouse (OLAP)
+                                    → dbt (Transform)
 ```
-
-## Stack technique
-
-| Couche | Technologies |
-|--------|-------------|
-| **Backend** | Python 3.11, FastAPI, SQLAlchemy 2, Alembic, psycopg3 |
-| **Frontend** | React, TypeScript, Vite |
-| **Base de données** | PostgreSQL 18 |
-| **Cache** | Redis 7.4 (cache-aside, retry, circuit breaker) |
-| **Auth** | Keycloak 26, OAuth2/OIDC, PyJWT |
-| **Recherche** | OpenSearch 2.19 |
-| **Messagerie** | RabbitMQ 4 (tâches), Kafka 4.0 (événements) |
-| **Stockage** | S3Mock (photos menu) |
-| **Observabilité** | Prometheus, Grafana, logs JSON structurés |
-| **Secrets** | OpenBao (HashiCorp Vault fork) |
-| **Conteneurisation** | Docker, Docker Compose |
-| **Orchestration** | Kubernetes (minikube) |
-| **Réseau** | Nginx reverse proxy, TLS (mkcert), rate limiting |
-| **CI/CD** | GitHub Actions, GHCR |
-| **Data Engineering** | dlt, dbt, Airflow, ClickHouse, DuckDB |
-| **IaC** | Terraform, AWS (VPC, RDS, ElastiCache, ECR, Secrets Manager) |
-| **Qualité** | pytest, ruff, pip-audit |
 
 ## Les 20 phases
 
@@ -84,7 +91,22 @@ Client (navigateur)
 | 17 | **Data Engineering** | dlt (extract-load), dbt (transform), DuckDB, Airflow |
 | 18 | **Data Warehouse** | ClickHouse (colonne), Grafana dashboards, alerting métier |
 | 19 | **Terraform** | IaC, AWS VPC, RDS, ElastiCache, ECR, modules Terraform |
-| 20 | **Cloud AWS** | Déploiement ECS (à venir) |
+| 20 | **Cloud AWS** | ECS Fargate, ALB, CI/CD → ECR, CloudWatch, auto-scaling |
+
+Détail de chaque phase : [`docs/phases/`](docs/phases/)
+
+## Pipeline CI/CD
+
+```
+Git push ──► GitHub Actions
+               │
+               ├── Lint (ruff)
+               ├── Audit sécurité (pip-audit)
+               ├── Tests (pytest + PostgreSQL + Redis)
+               │
+               ├── Build → Push GHCR (image publique)
+               └── Build → Push ECR → Deploy ECS Fargate (AWS)
+```
 
 ## Lancer en local
 
@@ -123,12 +145,13 @@ uv run ruff check src/ tests/  # Lint
 uv run pip-audit               # Audit sécurité
 ```
 
-## Pipeline CI/CD
+### Infrastructure cloud (optionnel)
 
-Chaque push déclenche automatiquement :
-
-```
-Lint (ruff) → Audit sécurité (pip-audit) → Tests (pytest) → Build Docker → Push GHCR
+```bash
+cd infra
+terraform init
+terraform apply    # Crée VPC, RDS, ElastiCache, ECS, ALB, CloudWatch
+terraform destroy  # Supprime tout (ne pas oublier !)
 ```
 
 ## Documentation
