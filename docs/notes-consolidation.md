@@ -1298,3 +1298,188 @@ ingress {
 ### Analogie intégration
 
 Principe du **moindre privilège** appliqué au réseau. Dans un ESB, on ne donne pas accès à la base à tous les flux — seulement ceux qui en ont besoin. Chaque maillon ne voit que ses voisins directs.
+
+---
+
+## models.py — Les tables PostgreSQL en Python
+
+### Le rôle
+
+Contrat entre Python et la base de données. Chaque classe = une table, chaque attribut = une colonne.
+
+### OrderStatus — machine à états (enum)
+
+```python
+class OrderStatus(enum.Enum):
+    pending = "pending"
+    confirmed = "confirmed"
+    preparing = "preparing"
+    ready = "ready"
+    delivered = "delivered"
+    cancelled = "cancelled"
+```
+
+- PostgreSQL crée un **type SQL dédié** (pas juste un VARCHAR)
+- La base refuse toute valeur hors liste → validation au niveau DB
+
+### Les 3 tables et leurs relations
+
+```
+restaurants (1)
+  |
+  +--< menu_items (N)     "un restaurant a plusieurs plats"
+  |     +-- restaurant_id -> restaurants.id (FK)
+  |     +-- image_key -> cle S3 (storage.py)
+  |
+  +--< orders (N)          "un restaurant a plusieurs commandes"
+        +-- restaurant_id -> restaurants.id (FK)
+        +-- status -> enum (machine a etats)
+```
+
+### Points clés par colonne
+
+- **`primary_key=True`** → clé primaire, auto-incrémentée
+- **`ForeignKey("restaurants.id")`** → PostgreSQL refuse un `restaurant_id` inexistant (intégrité référentielle)
+- **`server_default=func.now()`** → c'est PostgreSQL qui génère la date, pas Python (cohérence si plusieurs instances)
+- **`Numeric(10, 2)`** → 10 chiffres, 2 décimales (prix, pas de float imprécis)
+- **`Mapped[str | None]`** → nullable (`image_key` — un plat peut ne pas avoir de photo)
+- **`default=OrderStatus.pending`** → côté Python, status par défaut. C'est pourquoi `OrderCreate` n'a pas de champ status
+
+### relationship — raccourcis Python, pas des colonnes SQL
+
+```python
+menu_items: Mapped[list["MenuItem"]] = relationship(back_populates="restaurant")
+```
+
+- **Pas de colonne** `menu_items` en base ! C'est un raccourci pour naviguer : `restaurant.menu_items`
+- `back_populates` = lien bidirectionnel (`restaurant.menu_items` et `menu_item.restaurant`)
+- SQLAlchemy fait le JOIN automatiquement derrière
+
+### Correspondance Python / SQL
+
+| Python (models.py) | PostgreSQL |
+|---|---|
+| `class Restaurant(Base)` | `CREATE TABLE restaurants` |
+| `Mapped[int]` + `primary_key` | `id SERIAL PRIMARY KEY` |
+| `Mapped[str]` + `String(100)` | `VARCHAR(100) NOT NULL` |
+| `Mapped[str \| None]` | `VARCHAR NULL` |
+| `ForeignKey("restaurants.id")` | `REFERENCES restaurants(id)` |
+| `Enum(OrderStatus)` | `CREATE TYPE orderstatus AS ENUM (...)` |
+| `server_default=func.now()` | `DEFAULT now()` |
+| `relationship(...)` | rien en SQL |
+
+### Analogie intégration
+
+Modèle de données canonique — la structure partagée entre tous les flux. Les ForeignKey sont des contrats d'intégrité (contrôles de référentiel). Alembic gère l'évolution de ce modèle dans le temps, comme un versionning de contrat d'interface.
+
+---
+
+## health.py — Check de santé de l'API
+
+### Le rôle
+
+Vérifier que l'API et ses dépendances (PostgreSQL, Redis) fonctionnent. Appelé par Docker, l'ALB, Prometheus et les tests E2E.
+
+### Deux vérifications
+
+- **PostgreSQL** : `db.execute(text("SELECT 1"))` → la requête SQL la plus simple
+- **Redis** : `redis_client.ping()` → Redis répond PONG si vivant
+
+### Logique de réponse
+
+- Tout OK → `200 {"status": "ok", "checks": {"postgres": "ok", "redis": "ok"}}`
+- Un service down → `503 {"status": "degraded", ...}`
+- 503 = l'ALB arrête d'envoyer du trafic vers ce conteneur
+
+### Jauge Prometheus
+
+```python
+health_gauge = Gauge("app_dependency_up", "...", ["dependency"])
+health_gauge.labels(dependency="postgres").set(1)  # ou 0 si ko
+```
+
+- `Gauge` = métrique qui monte ou descend (1=ok, 0=ko)
+- Prometheus scrape `/metrics` → Grafana affiche l'état des dépendances
+
+### Qui appelle /health ?
+
+```
+Docker    -> HEALTHCHECK 30s -> 3 echecs = unhealthy
+ALB       -> health check 30s -> unhealthy = retire du load balancer
+ECS       -> unhealthy -> remplace le conteneur
+Prometheus -> scrape /metrics -> Grafana dashboard
+Tests E2E -> curl /health -> API prete ?
+```
+
+### Analogie intégration
+
+Ping de supervision dans un ESB. On vérifie que chaque connecteur répond avant de dire que le flux est opérationnel. Si un composant est down, on le signale en mode dégradé.
+
+---
+
+## Workers — les consommateurs de messages/événements
+
+3 processus séparés de l'API, chacun dans son propre conteneur/terminal. Écoutent en boucle infinie.
+
+### Schéma global
+
+```
+POST /orders (orders.py)
+  |
+  +-- RabbitMQ (queue "order_created")
+  |         |
+  |     worker.py            <- 1 seul worker lit le message
+  |         +-- envoie un email (SMTP/MailHog)
+  |         +-- basic_ack -> message supprime
+  |
+  +-- Kafka (topic "order-events")
+            |
+        +---+---+
+        |       |
+  notification  analytics     <- 2 consumers lisent le MEME evenement
+  _worker.py    _worker.py
+  (email)       (log/stats)
+```
+
+### worker.py — RabbitMQ consumer
+
+- `basic_qos(prefetch_count=1)` → un seul message à la fois (pas de surcharge)
+- `start_consuming()` → boucle infinie, attend les messages
+- Callback : parse JSON → envoie email SMTP → `basic_ack`
+- **Sans `basic_ack`**, RabbitMQ renverrait le message à un autre worker
+
+### notification_worker.py — Kafka consumer (emails)
+
+```python
+consumer = Consumer({
+    "group.id": "notification-service",
+    "auto.offset.reset": "earliest",
+})
+consumer.subscribe(["order-events"])
+while True:
+    msg = consumer.poll(timeout=1.0)
+```
+
+- `group.id` → Kafka track l'offset. Au redémarrage, reprend là où il s'est arrêté
+- `auto.offset.reset = "earliest"` → premier démarrage = lire depuis le début
+- `poll(timeout=1.0)` → attend 1s max, permet au Ctrl+C de fonctionner
+- Filtre par `event.get("type") == "order_created"` (un topic peut contenir plusieurs types)
+- `consumer.close()` dans `finally` → commit l'offset proprement
+
+### analytics_worker.py — Kafka consumer (statistiques)
+
+- Quasi identique, sauf `group.id = "analytics-service"` (différent !)
+- group.id différent = Kafka livre les mêmes événements aux deux consumers indépendamment
+- En prod → écriture dans un data warehouse au lieu d'un simple print
+
+### RabbitMQ vs Kafka dans le code
+
+| | worker.py (RabbitMQ) | Kafka workers |
+|---|---|---|
+| Écoute | `start_consuming()` (callback) | `while True: poll()` (boucle) |
+| Acquittement | `basic_ack` explicite | Commit d'offset automatique |
+| Redémarrage | Message renvoyé | Reprend au dernier offset |
+
+### Analogie intégration
+
+Sous-flux consommateurs dans une architecture EDA (Event-Driven). L'API est le producteur (fire-and-forget), les workers traitent en asynchrone. Découplage producteur/consommateur — l'API reste rapide car elle ne fait pas le travail lourd elle-même.
