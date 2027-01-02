@@ -70,9 +70,16 @@ cd infra && terraform destroy           # Détruire toutes les ressources
 
 - Répondre en français, avec les accents
 - Commentaires dans le code : en français, concis, expliquent le « pourquoi »
+- Commentaires dans le code : en français, concis, expliquent le « pourquoi »
 - Avancer par petites étapes, un objectif vérifiable à la fois
-- Mettre à jour `docs/phases/` et `docs/architecture-c4.md` à chaque étape terminée
-- Mettre à jour `docs/progression.md` quand une phase change de statut
+- À chaque fin de phase, mettre à jour **tous** les fichiers de doc :
+  1. `docs/progression.md` — statut de la phase
+  2. `docs/phases/phase-XX-*.md` — détail + toutes les commandes utilisées
+  3. `docs/architecture-c4.md` — nouveaux composants
+  4. `docs/architecture-technique.md` — carte des fichiers, flux, décisions
+  5. `README.md` — stack, commandes, environnements
+  6. `CLAUDE.md` — structure, stack, commandes courantes
+  7. `docs/cheatsheet-commandes.md` — nouvelles commandes
 - Ne pas décider d'actions irréversibles sans confirmation
 
 ## Progression
